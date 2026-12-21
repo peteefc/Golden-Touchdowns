@@ -2,11 +2,12 @@ export function scorePlayer(position, stats) {
   const passing = Number(stats.passing_tds ?? 0);
   const rushing = Number(stats.rushing_tds ?? 0);
   const receiving = Number(stats.receiving_tds ?? 0);
+  const other = Number(stats.other_tds ?? 0);
   const pickSixes = Number(stats.pick_sixes_thrown ?? 0);
-  const touchdowns = passing + rushing + receiving;
+  const touchdowns = passing + rushing + receiving + other;
 
   const touchdownPoints = position === "QB"
-    ? passing * 2 + rushing * 4 + receiving * 2
+    ? passing * 2 + rushing * 4 + (receiving + other) * 2
     : touchdowns * 2;
   const hatTrickBonus = touchdowns >= 3 ? 5 : 0;
   const interceptionPenalty = position === "QB" ? pickSixes * 5 : 0;

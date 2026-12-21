@@ -128,10 +128,10 @@ async function loadCompetition() {
   const [profileRows, admin, weeks, players, picks, stats, profiles] = await Promise.all([
     request(`/rest/v1/profiles?select=id,display_name&id=eq.${encodeURIComponent(state.session.user.id)}&limit=1`),
     request("/rest/v1/rpc/is_competition_admin", { method: "POST", body: "{}" }),
-    request("/rest/v1/game_weeks?select=id,label,first_game_at,month_key&order=first_game_at.asc"),
-    request("/rest/v1/players?select=id,name,position,team&active=eq.true&order=name.asc"),
+    request("/rest/v1/game_weeks?select=id,label,first_game_at,month_key,season,week,season_type&order=first_game_at.asc"),
+    request("/rest/v1/players?select=id,name,position,team,nflverse_player_id&active=eq.true&order=name.asc"),
     request("/rest/v1/picks?select=profile_id,game_week_id,player_id,slot,player:players(id,name,position,team)"),
-    request("/rest/v1/player_stats?select=game_week_id,player_id,passing_tds,rushing_tds,receiving_tds,pick_sixes_thrown"),
+    request("/rest/v1/player_stats?select=game_week_id,player_id,passing_tds,rushing_tds,receiving_tds,other_tds,pick_sixes_thrown"),
     request("/rest/v1/profiles?select=id,display_name&order=display_name.asc"),
   ]);
   if (!profileRows?.length) throw new Error("Your profile could not be loaded. Ask the competition administrator for help.");
@@ -151,7 +151,7 @@ async function loadCompetition() {
 
 function renderWeeks() {
   const weekOptions = state.weeks.map((week) => (
-    `<option value="${escapeHtml(week.id)}">${escapeHtml(week.label)} · ${escapeHtml(localDateTime(week.first_game_at))}</option>`
+    `<option value="${escapeHtml(week.id)}">${escapeHtml(week.label)} · ${escapeHtml(week.season || "")} W${escapeHtml(week.week || "")} · ${escapeHtml(localDateTime(week.first_game_at))}</option>`
   )).join("");
   $("#week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
   $("#stats-week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
@@ -227,9 +227,9 @@ function renderStatsEditor() {
   const statByPlayer = new Map(
     state.stats.filter((row) => String(row.game_week_id) === String(weekId)).map((row) => [String(row.player_id), row]),
   );
-  $("#stats-editor").innerHTML = `<div class="table-wrap"><table class="standings-table stats-table"><thead><tr><th>Player</th><th>Pos</th><th>Pass TD</th><th>Rush TD</th><th>Rec TD</th><th>Pick-six</th></tr></thead><tbody>${state.players.map((player) => {
+  $("#stats-editor").innerHTML = `<div class="table-wrap"><table class="standings-table stats-table"><thead><tr><th>Player</th><th>Pos</th><th>Pass TD</th><th>Rush TD</th><th>Rec TD</th><th>Other TD</th><th>Pick-six</th></tr></thead><tbody>${state.players.map((player) => {
     const row = statByPlayer.get(String(player.id)) || {};
-    return `<tr data-player-id="${escapeHtml(player.id)}"><td>${escapeHtml(player.name)} <span class="muted">${escapeHtml(player.team)}</span></td><td>${escapeHtml(player.position)}</td>${["passing_tds", "rushing_tds", "receiving_tds", "pick_sixes_thrown"].map((key) => `<td><input aria-label="${escapeHtml(player.name)} ${escapeHtml(key.replaceAll("_", " "))}" type="number" min="0" max="99" step="1" value="${Number(row[key] || 0)}"></td>`).join("")}</tr>`;
+    return `<tr data-player-id="${escapeHtml(player.id)}"><td>${escapeHtml(player.name)} <span class="muted">${escapeHtml(player.team)}</span></td><td>${escapeHtml(player.position)}</td>${["passing_tds", "rushing_tds", "receiving_tds", "other_tds", "pick_sixes_thrown"].map((key) => `<td><input aria-label="${escapeHtml(player.name)} ${escapeHtml(key.replaceAll("_", " "))}" type="number" min="0" max="99" step="1" value="${Number(row[key] || 0)}"></td>`).join("")}</tr>`;
   }).join("")}</tbody></table></div>`;
 }
 
@@ -283,7 +283,13 @@ async function createWeek(event) {
     await request("/rest/v1/game_weeks", {
       method: "POST",
       headers: { Prefer: "return=representation" },
-      body: JSON.stringify({ label: values.get("label").trim(), first_game_at: date.toISOString() }),
+      body: JSON.stringify({
+        label: values.get("label").trim(),
+        first_game_at: date.toISOString(),
+        season: Number(values.get("season")),
+        week: Number(values.get("week")),
+        season_type: values.get("season_type"),
+      }),
     });
     form.reset();
     await loadCompetition();
@@ -305,6 +311,7 @@ async function createPlayer(event) {
         name: values.get("name").trim(),
         position: values.get("position"),
         team: values.get("team").trim().toUpperCase(),
+        nflverse_player_id: String(values.get("nflverse_player_id")).trim() || null,
       }),
     });
     form.reset();
@@ -322,13 +329,14 @@ async function saveStats() {
     return;
   }
   const rows = [...$("#stats-editor").querySelectorAll("tbody tr")].map((row) => {
-    const [passing, rushing, receiving, pickSixes] = [...row.querySelectorAll("input")].map((input) => Number(input.value));
+    const [passing, rushing, receiving, other, pickSixes] = [...row.querySelectorAll("input")].map((input) => Number(input.value));
     return {
       game_week_id: Number(weekId),
       player_id: Number(row.dataset.playerId),
       passing_tds: passing,
       rushing_tds: rushing,
       receiving_tds: receiving,
+      other_tds: other,
       pick_sixes_thrown: pickSixes,
     };
   });
@@ -342,7 +350,7 @@ async function saveStats() {
       headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify(rows),
     });
-    state.stats = await request("/rest/v1/player_stats?select=game_week_id,player_id,passing_tds,rushing_tds,receiving_tds,pick_sixes_thrown");
+    state.stats = await request("/rest/v1/player_stats?select=game_week_id,player_id,passing_tds,rushing_tds,receiving_tds,other_tds,pick_sixes_thrown");
     renderStandings();
     showMessage("#admin-message", "Weekly stats saved and standings updated.");
   } catch (error) {

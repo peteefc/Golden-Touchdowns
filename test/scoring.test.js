@@ -14,6 +14,11 @@ test("scores quarterback passing, rushing, hat trick, and pick-six stats", () =>
 test("scores other players at two points per touchdown with a five-point hat trick bonus", () => {
   assert.equal(scorePlayer("WR", { receiving_tds: 3 }), 11);
   assert.equal(scorePlayer("RB", { rushing_tds: 2 }), 4);
+  assert.equal(scorePlayer("WR", { other_tds: 3 }), 11);
+});
+
+test("counts non-passing quarterback touchdowns toward points and the hat trick", () => {
+  assert.equal(scorePlayer("QB", { passing_tds: 2, other_tds: 1 }), 11);
 });
 
 test("includes only picks from the requested competition month in monthly standings", () => {

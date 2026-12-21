@@ -1,6 +1,6 @@
 # Golden Touchdowns
 
-A shared NFL touchdown competition for one QB and four attacking players each game week. The app uses Supabase for accounts and shared data; player and game statistics are entered by a competition administrator.
+A shared NFL touchdown competition for one QB and four attacking players each game week. The app uses Supabase for accounts and shared data. Weekly player scoring can be imported automatically from nflverse.
 
 ## Competition rules
 
@@ -28,7 +28,11 @@ A shared NFL touchdown competition for one QB and four attacking players each ga
    select id from auth.users where lower(email) = lower('admin@example.com');
    ```
 
-7. Sign in as the administrator, add game weeks and the eligible player pool, then enter weekly stats after games are complete. All signed-in users can see standings.
+7. Sign in as the administrator and add game weeks with their NFL season, NFL week number, and season type. Add the eligible player pool. For automatic matching, provide each player's nflverse/GSIS player ID; the importer can also match unique player names and teams. All signed-in users can see standings.
+8. In the repository's **Settings → Secrets and variables → Actions**, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as Actions secrets. The service-role key is only used by the scheduled GitHub Action and must never be added to the app or committed.
+9. Enable GitHub Actions. Run **Sync NFLverse stats** manually with **Full history** enabled for the initial backfill. After that, the workflow runs daily and refreshes weeks with games in the last 14 days. Admin-entered stats remain available as a fallback.
+
+The importer reads the free, community-maintained [nflverse weekly stats](https://github.com/nflverse/nflverse-data/releases/tag/stats_player) and [play-by-play](https://github.com/nflverse/nflverse-data/releases/tag/pbp) releases. It refreshes passing, rushing, receiving, return/fumble-recovery touchdowns and detects pick-sixes from plays marked as both an interception and a return touchdown. The feed is delayed and can be corrected after games; this is not live or official NFL scoring.
 
 ## Local checks
 
@@ -38,4 +42,4 @@ Run the scoring tests with:
 node --test
 ```
 
-The app is dependency-free and uses Supabase Auth and PostgREST directly. The database enforces lineup shape, monthly reuse limits, and kickoff locks independently of the browser UI.
+The app and importer use built-in browser and Node.js APIs; no npm packages are required. The database enforces lineup shape, monthly reuse limits, and kickoff locks independently of the browser UI.

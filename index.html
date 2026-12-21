@@ -144,25 +144,31 @@
             <div class="admin-grid">
               <article class="panel">
                 <p class="eyebrow">SCHEDULE</p><h3>Add a game week</h3>
+                <p class="muted small">Season, week, and season type connect this week to the nflverse stats feed.</p>
                 <form id="week-form" class="stack-form">
                   <label>Week name<input name="label" placeholder="Week 1" maxlength="40" required></label>
+                  <label>NFL season<input name="season" type="number" min="1999" max="2100" placeholder="2026" required></label>
+                  <label>NFL week<input name="week" type="number" min="1" max="22" placeholder="1" required></label>
+                  <label>Season type<select name="season_type" required><option value="REG">Regular season</option><option value="POST">Postseason</option></select></label>
                   <label>First game kickoff<input name="first_game_at" type="datetime-local" required></label>
                   <button class="button button-primary" type="submit">Add game week</button>
                 </form>
               </article>
               <article class="panel">
                 <p class="eyebrow">PLAYER POOL</p><h3>Add a player</h3>
+                <p class="muted small">An nflverse player ID makes stats matching exact; unique player names and teams are also matched automatically.</p>
                 <form id="player-form" class="stack-form">
                   <label>Player name<input name="name" maxlength="80" required></label>
                   <label>Position<select name="position" required><option value="QB">Quarterback (QB)</option><option value="RB">Running back (RB)</option><option value="WR">Wide receiver (WR)</option><option value="TE">Tight end (TE)</option></select></label>
                   <label>Team<input name="team" maxlength="3" placeholder="e.g. KC" required></label>
+                  <label>nflverse player ID (optional)<input name="nflverse_player_id" maxlength="20" placeholder="e.g. 00-0031234"></label>
                   <button class="button button-primary" type="submit">Add player</button>
                 </form>
               </article>
               <article class="panel admin-stats-card">
                 <p class="eyebrow">RESULTS</p><h3>Enter weekly stats</h3>
                 <label>Game week<select id="stats-week-select"></select></label>
-                <p class="muted small">Enter touchdowns scored by each player. Passing TDs are credited to the quarterback; rushing and receiving TDs to the scorer.</p>
+                <p class="muted small">The scheduled nflverse import refreshes stats daily. Use manual entry as a fallback; passing TDs are credited to the quarterback, while return and fumble-recovery TDs count as other touchdowns.</p>
                 <div id="stats-editor"></div>
                 <button id="save-stats" class="button button-primary" type="button">Save stats</button>
                 <p id="admin-message" class="form-message" role="status"></p>

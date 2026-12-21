@@ -12,19 +12,31 @@ create table if not exists public.game_weeks (
   id bigint generated always as identity primary key,
   label text not null check (char_length(label) between 1 and 40),
   first_game_at timestamptz not null,
+  season integer,
+  week integer,
+  season_type text check (season_type in ('REG', 'POST')),
   month_key text not null,
   created_at timestamptz not null default now()
 );
+
+alter table public.game_weeks add column if not exists season integer;
+alter table public.game_weeks add column if not exists week integer;
+alter table public.game_weeks add column if not exists season_type text;
 
 create table if not exists public.players (
   id bigint generated always as identity primary key,
   name text not null check (char_length(name) between 1 and 80),
   position text not null check (position in ('QB', 'RB', 'WR', 'TE')),
   team text not null check (char_length(team) between 2 and 3),
+  nflverse_player_id text unique,
   active boolean not null default true,
   created_at timestamptz not null default now(),
   unique (name, team)
 );
+
+alter table public.players add column if not exists nflverse_player_id text;
+create unique index if not exists players_nflverse_player_id_key
+  on public.players (nflverse_player_id);
 
 create table if not exists public.picks (
   profile_id uuid not null references public.profiles (id) on delete cascade,
@@ -41,9 +53,12 @@ create table if not exists public.player_stats (
   passing_tds integer not null default 0 check (passing_tds >= 0),
   rushing_tds integer not null default 0 check (rushing_tds >= 0),
   receiving_tds integer not null default 0 check (receiving_tds >= 0),
+  other_tds integer not null default 0 check (other_tds >= 0),
   pick_sixes_thrown integer not null default 0 check (pick_sixes_thrown >= 0),
   primary key (game_week_id, player_id)
 );
+
+alter table public.player_stats add column if not exists other_tds integer not null default 0;
 
 create or replace function public.set_game_week_month_key()
 returns trigger
