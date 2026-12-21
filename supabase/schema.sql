@@ -205,7 +205,7 @@ create policy "Authenticated users can read profiles"
   on public.profiles for select to authenticated using (true);
 drop policy if exists "Admins can read competition admins" on public.competition_admins;
 create policy "Admins can read competition admins"
-  on public.competition_admins for select to authenticated using ((select public.is_competition_admin()));
+  on public.competition_admins for select to authenticated using (public.is_competition_admin());
 
 drop policy if exists "Authenticated users can read weeks" on public.game_weeks;
 create policy "Authenticated users can read weeks"
@@ -213,8 +213,8 @@ create policy "Authenticated users can read weeks"
 drop policy if exists "Admins can manage weeks" on public.game_weeks;
 create policy "Admins can manage weeks"
   on public.game_weeks for all to authenticated
-  using ((select public.is_competition_admin()))
-  with check ((select public.is_competition_admin()));
+  using (public.is_competition_admin())
+  with check (public.is_competition_admin());
 
 drop policy if exists "Authenticated users can read players" on public.players;
 create policy "Authenticated users can read players"
@@ -222,8 +222,8 @@ create policy "Authenticated users can read players"
 drop policy if exists "Admins can manage players" on public.players;
 create policy "Admins can manage players"
   on public.players for all to authenticated
-  using ((select public.is_competition_admin()))
-  with check ((select public.is_competition_admin()));
+  using (public.is_competition_admin())
+  with check (public.is_competition_admin());
 
 drop policy if exists "Authenticated users can read picks" on public.picks;
 create policy "Authenticated users can read picks"
@@ -235,5 +235,5 @@ create policy "Authenticated users can read player stats"
 drop policy if exists "Admins can manage player stats" on public.player_stats;
 create policy "Admins can manage player stats"
   on public.player_stats for all to authenticated
-  using ((select public.is_competition_admin()))
-  with check ((select public.is_competition_admin()));
+  using (public.is_competition_admin())
+  with check (public.is_competition_admin());
