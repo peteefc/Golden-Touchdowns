@@ -151,7 +151,7 @@ async function loadCompetition() {
 
 function renderWeeks() {
   const weekOptions = state.weeks.map((week) => (
-    `<option value="${escapeHtml(week.id)}">${escapeHtml(week.label)} · ${escapeHtml(week.season || "")} W${escapeHtml(week.week || "")} · ${escapeHtml(localDateTime(week.first_game_at))}</option>`
+    `<option value="${escapeHtml(week.id)}">${escapeHtml(week.label)} · ${escapeHtml(week.season || "")} · ${escapeHtml(localDateTime(week.first_game_at))}</option>`
   )).join("");
   $("#week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
   $("#stats-week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
@@ -274,31 +274,6 @@ function refreshLineupTeamChoices() {
   });
 }
 
-async function createWeek(event) {
-  event.preventDefault();
-  const form = event.currentTarget;
-  const values = new FormData(form);
-  const date = new Date(values.get("first_game_at"));
-  try {
-    await request("/rest/v1/game_weeks", {
-      method: "POST",
-      headers: { Prefer: "return=representation" },
-      body: JSON.stringify({
-        label: values.get("label").trim(),
-        first_game_at: date.toISOString(),
-        season: Number(values.get("season")),
-        week: Number(values.get("week")),
-        season_type: values.get("season_type"),
-      }),
-    });
-    form.reset();
-    await loadCompetition();
-    showMessage("#admin-message", "Game week added.");
-  } catch (error) {
-    showMessage("#admin-message", error.message, true);
-  }
-}
-
 async function createPlayer(event) {
   event.preventDefault();
   const form = event.currentTarget;
@@ -325,7 +300,7 @@ async function createPlayer(event) {
 async function saveStats() {
   const weekId = $("#stats-week-select").value;
   if (!weekId) {
-    showMessage("#admin-message", "Add a game week before entering stats.", true);
+    showMessage("#admin-message", "Wait for the automatic schedule sync to add a game week.", true);
     return;
   }
   const rows = [...$("#stats-editor").querySelectorAll("tbody tr")].map((row) => {
@@ -427,7 +402,6 @@ $("#week-select").addEventListener("change", (event) => {
 $("#lineup-slots").addEventListener("change", refreshLineupTeamChoices);
 $("#month-filter").addEventListener("change", renderStandings);
 $("#stats-week-select").addEventListener("change", renderStatsEditor);
-$("#week-form").addEventListener("submit", createWeek);
 $("#player-form").addEventListener("submit", createPlayer);
 $("#save-stats").addEventListener("click", saveStats);
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => activatePanel(tab.dataset.panel)));

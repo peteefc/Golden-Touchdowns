@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <meta name="theme-color" content="#101b17">
+    <meta name="theme-color" content="#071329">
     <link rel="icon" href="data:,">
     <title>Golden Touchdowns</title>
     <link rel="stylesheet" href="./styles.css">
@@ -24,6 +24,20 @@
             <p class="eyebrow">THE NFL PICK’EM</p>
             <h1>Pick your five.<br><span>Own the month.</span></h1>
             <p class="hero-description">One quarterback. Four playmakers. Make every touchdown count.</p>
+            <div class="field-art" aria-hidden="true">
+              <svg viewBox="0 0 760 280" role="presentation">
+                <rect class="field-surface" x="30" y="52" width="700" height="198" rx="8"></rect>
+                <rect class="end-zone" x="30" y="52" width="78" height="198" rx="8"></rect>
+                <path class="field-line" d="M108 52v198 M173 52v198 M238 52v198 M303 52v198 M368 52v198 M433 52v198 M498 52v198 M563 52v198 M628 52v198"></path>
+                <path class="field-boundary" d="M30 70h700 M30 232h700"></path>
+                <text class="field-number" x="182" y="159">20</text>
+                <text class="field-number" x="310" y="159">40</text>
+                <text class="field-number" x="434" y="159">40</text>
+                <text class="field-number" x="562" y="159">20</text>
+                <path class="goal-post" d="M674 174V25h48 M698 25v27"></path>
+                <path class="goal-post-base" d="M690 52h16"></path>
+              </svg>
+            </div>
             <div class="rule-pills">
               <span>5 players each week</span>
               <span>One pick per player, per month</span>
@@ -143,16 +157,8 @@
             </div>
             <div class="admin-grid">
               <article class="panel">
-                <p class="eyebrow">SCHEDULE</p><h3>Add a game week</h3>
-                <p class="muted small">Season, week, and season type connect this week to the nflverse stats feed.</p>
-                <form id="week-form" class="stack-form">
-                  <label>Week name<input name="label" placeholder="Week 1" maxlength="40" required></label>
-                  <label>NFL season<input name="season" type="number" min="1999" max="2100" placeholder="2026" required></label>
-                  <label>NFL week<input name="week" type="number" min="1" max="22" placeholder="1" required></label>
-                  <label>Season type<select name="season_type" required><option value="REG">Regular season</option><option value="POST">Postseason</option></select></label>
-                  <label>First game kickoff<input name="first_game_at" type="datetime-local" required></label>
-                  <button class="button button-primary" type="submit">Add game week</button>
-                </form>
+                <p class="eyebrow">AUTOMATIC SCHEDULE</p><h3>Every week. All season.</h3>
+                <p class="muted small">The scheduled nflverse sync adds regular-season weeks 1–18 and every playoff round, with each lineup closing at the first scheduled kickoff.</p>
               </article>
               <article class="panel">
                 <p class="eyebrow">PLAYER POOL</p><h3>Add a player</h3>

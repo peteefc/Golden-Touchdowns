@@ -17,7 +17,7 @@ A shared NFL touchdown competition for one QB and four attacking players each ga
 ## Set up the shared app
 
 1. Create a Supabase project and open its SQL Editor.
-2. Run [`supabase/schema.sql`](supabase/schema.sql).
+2. Run [`supabase/schema.sql`](supabase/schema.sql). If you already set up the app, run the latest version again so automatic schedule imports can use the season/week index.
 3. In **Authentication → URL Configuration**, set the site URL to the deployed app URL. For local development, add `http://localhost:8000` as a redirect URL. Configure email confirmation to match how you want accounts approved.
 4. Serve this folder as a static site. For local development, run `python3 -m http.server 8000`.
 5. Open the app, expand **Connect competition database**, and enter the project's URL and public anon key. The app saves these values in that browser. Never use a service-role key in the browser.
@@ -28,11 +28,11 @@ A shared NFL touchdown competition for one QB and four attacking players each ga
    select id from auth.users where lower(email) = lower('admin@example.com');
    ```
 
-7. Sign in as the administrator and add game weeks with their NFL season, NFL week number, and season type. Add the eligible player pool. For automatic matching, provide each player's nflverse/GSIS player ID; the importer can also match unique player names and teams. All signed-in users can see standings.
+7. Sign in as the administrator and add the eligible player pool. For exact stats matching, provide each player's nflverse/GSIS player ID; the importer can also match unique player names and teams. Game weeks are imported automatically from the NFL schedule feed: regular-season weeks 1–18, followed by Wild Card, Divisional, Conference Championship, and Super Bowl rounds. All signed-in users can see standings.
 8. In the repository's **Settings → Secrets and variables → Actions**, add `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` as Actions secrets. The service-role key is only used by the scheduled GitHub Action and must never be added to the app or committed.
-9. Enable GitHub Actions. Run **Sync NFLverse stats** manually with **Full history** enabled for the initial backfill. After that, the workflow runs daily and refreshes weeks with games in the last 14 days. Admin-entered stats remain available as a fallback.
+9. Enable GitHub Actions. Run **Sync NFL schedule and stats** manually with **Full history** enabled for the initial backfill. The workflow imports the schedule first, then syncs stats. After that, the schedule and stats are refreshed daily; stats are re-imported for weeks with games in the last 14 days. Admin-entered stats remain available as a fallback.
 
-The importer reads the free, community-maintained [nflverse weekly stats](https://github.com/nflverse/nflverse-data/releases/tag/stats_player) and [play-by-play](https://github.com/nflverse/nflverse-data/releases/tag/pbp) releases. It refreshes passing, rushing, receiving, return/fumble-recovery touchdowns and detects pick-sixes from plays marked as both an interception and a return touchdown. The feed is delayed and can be corrected after games; this is not live or official NFL scoring.
+The importer reads the free, community-maintained [nflverse schedule](https://github.com/nflverse/nflverse-data/releases/tag/schedules), [weekly stats](https://github.com/nflverse/nflverse-data/releases/tag/stats_player), and [play-by-play](https://github.com/nflverse/nflverse-data/releases/tag/pbp) releases. It refreshes passing, rushing, receiving, return/fumble-recovery touchdowns and detects pick-sixes from plays marked as both an interception and a return touchdown. The feed is delayed and can be corrected after games; this is not live or official NFL scoring.
 
 ## Local checks
 

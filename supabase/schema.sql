@@ -22,6 +22,8 @@ create table if not exists public.game_weeks (
 alter table public.game_weeks add column if not exists season integer;
 alter table public.game_weeks add column if not exists week integer;
 alter table public.game_weeks add column if not exists season_type text;
+create unique index if not exists game_weeks_season_week_type_key
+  on public.game_weeks (season, week, season_type);
 
 create table if not exists public.players (
   id bigint generated always as identity primary key,
