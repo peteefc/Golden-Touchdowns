@@ -1,5 +1,5 @@
 import { calculateStandings } from "./scoring.js";
-import { validateLineup } from "./lineup.js";
+import { getPlayersForTeam, validateLineup } from "./lineup.js";
 
 const configKey = "golden-touchdowns-supabase";
 const sessionKey = "golden-touchdowns-session";
@@ -14,6 +14,8 @@ const state = {
   stats: [],
   profiles: [],
   selectedWeek: "",
+  lineupDraftWeek: "",
+  lineupDraft: {},
   signup: false,
 };
 
@@ -165,6 +167,13 @@ function renderLineup() {
   const currentPicks = state.picks
     .filter((pick) => String(pick.game_week_id) === state.selectedWeek && pick.profile_id === state.profile?.id)
     .sort((a, b) => a.slot - b.slot);
+  if (state.lineupDraftWeek !== state.selectedWeek) {
+    state.lineupDraftWeek = state.selectedWeek;
+    state.lineupDraft = Object.fromEntries(currentPicks.map((pick) => [
+      pick.slot,
+      { playerId: String(pick.player_id), team: pick.player?.team || "" },
+    ]));
+  }
   const usedInMonth = new Set(
     state.picks
       .filter((pick) => pick.profile_id === state.profile?.id && state.weeks.some(
@@ -173,27 +182,40 @@ function renderLineup() {
       ))
       .map((pick) => String(pick.player_id)),
   );
-  const picksBySlot = new Map(currentPicks.map((pick) => [pick.slot, pick]));
   const slots = [
-    { title: "Quarterback", positions: ["QB"], selected: picksBySlot.get(1)?.player_id },
+    { title: "Quarterback", positions: ["QB"] },
     ...Array.from({ length: 4 }, (_, index) => ({
       title: `Playmaker ${index + 1}`,
       positions: ["RB", "WR", "TE"],
-      selected: picksBySlot.get(index + 2)?.player_id,
     })),
   ];
   $("#lineup-slots").innerHTML = slots.map((slot, index) => {
-    const choices = state.players.filter((player) => slot.positions.includes(player.position));
-    const options = choices.map((player) => {
-      const selected = String(player.id) === String(slot.selected);
-      const unavailable = usedInMonth.has(String(player.id)) && !selected;
-      const teamUsed = currentPicks.some((pick) => pick.slot !== index + 1 && pick.player?.team === player.team);
-      const blocked = unavailable || teamUsed;
-      const suffix = unavailable ? " · already used this month" : teamUsed ? " · team already used this week" : ` · ${player.team}`;
-      return `<option value="${escapeHtml(player.id)}" ${selected ? "selected" : ""} ${blocked ? "disabled" : ""}>${escapeHtml(player.name)}${escapeHtml(suffix)}</option>`;
+    const slotNumber = index + 1;
+    const draft = state.lineupDraft[slotNumber] || { playerId: "", team: "" };
+    const eligiblePlayers = state.players.filter((player) => slot.positions.includes(player.position));
+    const teams = [...new Set(eligiblePlayers.map((player) => player.team))].sort();
+    const selectedPlayer = eligiblePlayers.find((player) => String(player.id) === draft.playerId);
+    const selectedTeam = selectedPlayer?.team || draft.team;
+    const teamOptions = teams.map((team) => {
+      const usedByAnotherSlot = Object.entries(state.lineupDraft).some(
+        ([otherSlot, selection]) => Number(otherSlot) !== slotNumber && selection.team === team,
+      );
+      return `<option value="${escapeHtml(team)}" ${team === selectedTeam ? "selected" : ""} ${usedByAnotherSlot && team !== selectedTeam ? "disabled" : ""}>${escapeHtml(team)}${usedByAnotherSlot && team !== selectedTeam ? " · team already used" : ""}</option>`;
     }).join("");
-    const placeholder = slot.selected ? "" : `<option value="" selected disabled>${choices.length ? "Choose a player" : "No players available"}</option>`;
-    return `<div class="lineup-slot"><span class="slot-number">${index + 1}</span><label>${escapeHtml(slot.title)}<select class="player-select" data-slot="${index}" ${locked ? "disabled" : ""}>${placeholder}${options}</select></label><label>Position<select disabled><option>${index === 0 ? "QB" : "RB · WR · TE"}</option></select></label></div>`;
+    const choices = getPlayersForTeam(
+      eligiblePlayers,
+      slot.positions,
+      selectedTeam,
+      usedInMonth,
+      draft.playerId,
+    );
+    const options = choices.map((player) => {
+      const selected = String(player.id) === draft.playerId;
+      return `<option value="${escapeHtml(player.id)}" ${selected ? "selected" : ""}>${escapeHtml(player.name)} · ${escapeHtml(player.position)}</option>`;
+    }).join("");
+    const teamPlaceholder = selectedTeam ? "" : '<option value="" selected disabled>Choose a team</option>';
+    const playerPlaceholder = draft.playerId ? "" : `<option value="" selected disabled>${selectedTeam ? (choices.length ? "Choose a player" : "No players on this team") : "Choose a team first"}</option>`;
+    return `<div class="lineup-slot"><span class="slot-number">${slotNumber}</span><label>${escapeHtml(slot.title)} · Team<select class="team-select" data-slot="${slotNumber}" ${locked ? "disabled" : ""}>${teamPlaceholder}${teamOptions}</select></label><label>${escapeHtml(slot.title)} · Player<select class="player-select" data-slot="${slotNumber}" ${locked || !selectedTeam ? "disabled" : ""}>${playerPlaceholder}${options}</select></label></div>`;
   }).join("");
   $("#save-lineup").disabled = locked;
   $("#week-lock-note").textContent = !week
@@ -235,7 +257,7 @@ function renderStatsEditor() {
 
 async function saveLineup() {
   const weekId = $("#week-select").value;
-  const playerIds = [...document.querySelectorAll(".player-select")].map((select) => select.value);
+  const playerIds = Array.from({ length: 5 }, (_, index) => state.lineupDraft[index + 1]?.playerId || "");
   const validationError = validateLineup(playerIds, state.players);
   if (validationError) {
     showMessage("#lineup-message", validationError, true);
@@ -258,20 +280,18 @@ async function saveLineup() {
 }
 
 function refreshLineupTeamChoices() {
-  const selects = [...document.querySelectorAll(".player-select")];
-  const selectedTeams = selects.map((select) => {
-    const player = state.players.find((item) => String(item.id) === select.value);
-    return player?.team;
-  });
-  selects.forEach((select, index) => {
-    [...select.options].forEach((option) => {
-      if (!option.value) return;
-      const player = state.players.find((item) => String(item.id) === option.value);
-      const duplicateTeam = player && selectedTeams.some((team, otherIndex) => otherIndex !== index && team === player.team);
-      if (duplicateTeam && !option.selected) option.disabled = true;
-      else if (!option.textContent.includes("already used this month")) option.disabled = false;
-    });
-  });
+  const target = document.activeElement;
+  const slot = Number(target?.dataset.slot);
+  if (!slot || !state.lineupDraft[slot]) return;
+
+  if (target.classList.contains("team-select")) {
+    state.lineupDraft[slot] = { team: target.value, playerId: "" };
+  } else if (target.classList.contains("player-select")) {
+    state.lineupDraft[slot].playerId = target.value;
+    const player = state.players.find((item) => String(item.id) === target.value);
+    state.lineupDraft[slot].team = player?.team || state.lineupDraft[slot].team;
+  }
+  renderLineup();
 }
 
 async function createPlayer(event) {
@@ -397,6 +417,7 @@ $("#signout-button").addEventListener("click", () => signOut().catch((error) => 
 $("#save-lineup").addEventListener("click", saveLineup);
 $("#week-select").addEventListener("change", (event) => {
   state.selectedWeek = event.target.value;
+  state.lineupDraftWeek = "";
   renderLineup();
 });
 $("#lineup-slots").addEventListener("change", refreshLineupTeamChoices);

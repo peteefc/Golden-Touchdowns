@@ -1,3 +1,12 @@
+export function getPlayersForTeam(players, positions, team, usedInMonth, selectedPlayerId = "") {
+  if (!team) return [];
+  return players.filter((player) =>
+    player.team === team
+    && positions.includes(player.position)
+    && (!usedInMonth.has(String(player.id)) || String(player.id) === String(selectedPlayerId)),
+  );
+}
+
 export function validateLineup(playerIds, players) {
   if (!Array.isArray(playerIds) || playerIds.length !== 5 || playerIds.some((id) => !id)) {
     return "Choose one quarterback and four playmakers before saving.";

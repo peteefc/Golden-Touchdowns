@@ -111,7 +111,7 @@ form label + label { margin-top: 15px; }
 
 .lineup-layout { display: grid; grid-template-columns: 1fr 300px; align-items: start; gap: 17px; }
 .lineup-slots { display: grid; gap: 9px; }
-.lineup-slot { display: grid; grid-template-columns: 34px 1fr 1fr; align-items: center; gap: 12px; padding: 12px; border: 1px solid #ffffff18; border-radius: 8px; background: #09172e; }
+.lineup-slot { display: grid; grid-template-columns: 34px 1fr 1.4fr; align-items: center; gap: 12px; padding: 12px; border: 1px solid #ffffff18; border-radius: 8px; background: #09172e; }
 .slot-number { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 7px; background: #ffd53d1c; color: var(--gold); font-size: 11px; font-weight: 900; }
 .lineup-slot label { font-size: 11px; }
 .lineup-slot select { margin-top: 4px; }
@@ -167,8 +167,7 @@ footer span:first-child { letter-spacing: .15em; color: var(--gold); font-weight
   .tabs { gap: 17px; }
   .tab { font-size: 11px; }
   .lineup-slot { grid-template-columns: 28px 1fr; gap: 8px; }
-  .lineup-slot label:last-child { grid-column: 2; }
-  .lineup-slot label:first-of-type { grid-column: 2; }
+  .lineup-slot label { grid-column: 2; }
   .lineup-footer { align-items: flex-end; }
   .panel { padding: 18px; }
   footer { font-size: 9px; }

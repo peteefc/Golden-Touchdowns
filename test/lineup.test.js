@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateLineup } from "../src/lineup.js";
+import { getPlayersForTeam, validateLineup } from "../src/lineup.js";
 
 const roster = [
   { id: 1, position: "QB", team: "KC" },
@@ -19,5 +19,24 @@ test("rejects multiple players from the same NFL team in one lineup", () => {
   assert.equal(
     validateLineup([1, 2, 3, 4, 6], roster),
     "Choose no more than one player from each NFL team.",
+  );
+});
+
+test("filters the player dropdown by selected team and slot positions", () => {
+  assert.deepEqual(
+    getPlayersForTeam(roster, ["RB", "WR", "TE"], "SF", new Set()).map((player) => player.id),
+    [2],
+  );
+});
+
+test("hides players already used this month except the slot's current pick", () => {
+  const usedPlayers = new Set(["2", "3"]);
+  assert.deepEqual(
+    getPlayersForTeam(roster, ["RB", "WR", "TE"], "SF", usedPlayers).map((player) => player.id),
+    [],
+  );
+  assert.deepEqual(
+    getPlayersForTeam(roster, ["RB", "WR", "TE"], "SF", usedPlayers, "2").map((player) => player.id),
+    [2],
   );
 });
