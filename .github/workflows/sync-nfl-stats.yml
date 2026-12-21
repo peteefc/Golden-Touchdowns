@@ -25,6 +25,8 @@ jobs:
     env:
       SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
       SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+      GOOGLE_SHEET_ID: ${{ vars.GOOGLE_SHEET_ID }}
+      GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
       FULL_HISTORY: ${{ github.event_name == 'workflow_dispatch' && inputs.full_history || 'false' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -35,3 +37,5 @@ jobs:
       - run: node scripts/sync-nfl-roster.js
       - run: node scripts/sync-nfl-schedule.js
       - run: node scripts/sync-nfl-stats.js
+      - name: Export competition data to Google Sheets
+        run: node scripts/export-google-sheets.js
