@@ -1,0 +1,448 @@
+import { calculateStandings } from "./scoring.js";
+import { validateLineup } from "./lineup.js";
+
+const configKey = "golden-touchdowns-supabase";
+const sessionKey = "golden-touchdowns-session";
+const state = {
+  config: JSON.parse(localStorage.getItem(configKey) || "null"),
+  session: JSON.parse(localStorage.getItem(sessionKey) || "null"),
+  profile: null,
+  isAdmin: false,
+  weeks: [],
+  players: [],
+  picks: [],
+  stats: [],
+  profiles: [],
+  selectedWeek: "",
+  signup: false,
+};
+
+const $ = (selector) => document.querySelector(selector);
+const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
+  "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+}[char]));
+const localDateTime = (value) => {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString(undefined, {
+    dateStyle: "medium", timeStyle: "short",
+  });
+};
+
+function showMessage(target, message, isError = false) {
+  const element = typeof target === "string" ? $(target) : target;
+  element.textContent = message;
+  element.classList.toggle("error", isError);
+}
+
+function clientError(data, fallback) {
+  return data?.msg || data?.message || data?.error_description || data?.error || fallback;
+}
+
+function setSession(session) {
+  state.session = session;
+  if (session) localStorage.setItem(sessionKey, JSON.stringify(session));
+  else localStorage.removeItem(sessionKey);
+}
+
+async function request(path, options = {}) {
+  if (!state.config) throw new Error("Connect the competition database first.");
+  const headers = {
+    apikey: state.config.key,
+    "Content-Type": "application/json",
+    ...(options.headers || {}),
+  };
+  if (state.session?.access_token) headers.Authorization = `Bearer ${state.session.access_token}`;
+  const response = await fetch(`${state.config.url.replace(/\/$/, "")}${path}`, {
+    ...options,
+    headers,
+  });
+  const text = await response.text();
+  let data;
+  try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+  if (!response.ok) throw new Error(clientError(data, `Request failed (${response.status}).`));
+  return data;
+}
+
+async function authRequest(path, body) {
+  if (!state.config) throw new Error("Connect the competition database first.");
+  const response = await fetch(`${state.config.url.replace(/\/$/, "")}/auth/v1/${path}`, {
+    method: "POST",
+    headers: { apikey: state.config.key, "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(clientError(data, "Authentication failed."));
+  return data;
+}
+
+async function signOut() {
+  try {
+    if (state.session?.access_token) {
+      await request("/auth/v1/logout", { method: "POST" });
+    }
+  } finally {
+    setSession(null);
+    state.profile = null;
+    renderAuth();
+  }
+}
+
+function renderAuth() {
+  $("#auth-view").classList.remove("hidden");
+  $("#app-view").classList.add("hidden");
+  $("#account-status").textContent = "";
+  $("#display-name-field").classList.toggle("hidden", !state.signup);
+  $("#signup-toggle").textContent = state.signup ? "Back to sign in" : "Create account";
+  $("#auth-form").querySelector('button[type="submit"]').textContent = state.signup ? "Create account" : "Sign in";
+}
+
+function renderApp() {
+  $("#auth-view").classList.add("hidden");
+  $("#app-view").classList.remove("hidden");
+  $("#account-status").textContent = state.profile?.display_name || "";
+  $("#welcome-name").textContent = state.profile?.display_name || "player";
+  $("#admin-tab").classList.toggle("hidden", !state.isAdmin);
+  $("#admin-panel").classList.toggle("hidden", !state.isAdmin);
+  if (!state.isAdmin && $("#admin-tab").classList.contains("active")) {
+    activatePanel("standings-panel");
+  }
+  renderWeeks();
+  renderLineup();
+  renderStandings();
+  if (state.isAdmin) renderStatsEditor();
+}
+
+function activatePanel(panelId) {
+  document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.panel === panelId));
+  document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("hidden", panel.id !== panelId));
+}
+
+function showToast(message) {
+  const toast = $("#app-message");
+  toast.textContent = message;
+  toast.classList.add("visible");
+  window.setTimeout(() => toast.classList.remove("visible"), 2800);
+}
+
+async function loadCompetition() {
+  const [profileRows, admin, weeks, players, picks, stats, profiles] = await Promise.all([
+    request(`/rest/v1/profiles?select=id,display_name&id=eq.${encodeURIComponent(state.session.user.id)}&limit=1`),
+    request("/rest/v1/rpc/is_competition_admin", { method: "POST", body: "{}" }),
+    request("/rest/v1/game_weeks?select=id,label,first_game_at,month_key&order=first_game_at.asc"),
+    request("/rest/v1/players?select=id,name,position,team&active=eq.true&order=name.asc"),
+    request("/rest/v1/picks?select=profile_id,game_week_id,player_id,slot,player:players(id,name,position,team)"),
+    request("/rest/v1/player_stats?select=game_week_id,player_id,passing_tds,rushing_tds,receiving_tds,pick_sixes_thrown"),
+    request("/rest/v1/profiles?select=id,display_name&order=display_name.asc"),
+  ]);
+  if (!profileRows?.length) throw new Error("Your profile could not be loaded. Ask the competition administrator for help.");
+  state.profile = profileRows[0];
+  state.isAdmin = admin === true;
+  state.weeks = weeks || [];
+  state.players = players || [];
+  state.picks = picks || [];
+  state.stats = stats || [];
+  state.profiles = profiles || [];
+  if (!state.selectedWeek || !state.weeks.some((week) => String(week.id) === state.selectedWeek)) {
+    const nextWeek = state.weeks.find((week) => new Date(week.first_game_at).getTime() > Date.now());
+    state.selectedWeek = String(nextWeek?.id ?? state.weeks.at(-1)?.id ?? "");
+  }
+  renderApp();
+}
+
+function renderWeeks() {
+  const weekOptions = state.weeks.map((week) => (
+    `<option value="${escapeHtml(week.id)}">${escapeHtml(week.label)} · ${escapeHtml(localDateTime(week.first_game_at))}</option>`
+  )).join("");
+  $("#week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
+  $("#stats-week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
+  $("#week-select").value = state.selectedWeek;
+  $("#stats-week-select").value = state.selectedWeek;
+}
+
+function renderLineup() {
+  const week = state.weeks.find((item) => String(item.id) === state.selectedWeek);
+  const locked = !week || new Date(week.first_game_at).getTime() <= Date.now();
+  const currentPicks = state.picks
+    .filter((pick) => String(pick.game_week_id) === state.selectedWeek && pick.profile_id === state.profile?.id)
+    .sort((a, b) => a.slot - b.slot);
+  const usedInMonth = new Set(
+    state.picks
+      .filter((pick) => pick.profile_id === state.profile?.id && state.weeks.some(
+        (item) => String(item.id) === String(pick.game_week_id) && item.month_key === week?.month_key &&
+          String(item.id) !== state.selectedWeek,
+      ))
+      .map((pick) => String(pick.player_id)),
+  );
+  const picksBySlot = new Map(currentPicks.map((pick) => [pick.slot, pick]));
+  const slots = [
+    { title: "Quarterback", positions: ["QB"], selected: picksBySlot.get(1)?.player_id },
+    ...Array.from({ length: 4 }, (_, index) => ({
+      title: `Playmaker ${index + 1}`,
+      positions: ["RB", "WR", "TE"],
+      selected: picksBySlot.get(index + 2)?.player_id,
+    })),
+  ];
+  $("#lineup-slots").innerHTML = slots.map((slot, index) => {
+    const choices = state.players.filter((player) => slot.positions.includes(player.position));
+    const options = choices.map((player) => {
+      const selected = String(player.id) === String(slot.selected);
+      const unavailable = usedInMonth.has(String(player.id)) && !selected;
+      const teamUsed = currentPicks.some((pick) => pick.slot !== index + 1 && pick.player?.team === player.team);
+      const blocked = unavailable || teamUsed;
+      const suffix = unavailable ? " · already used this month" : teamUsed ? " · team already used this week" : ` · ${player.team}`;
+      return `<option value="${escapeHtml(player.id)}" ${selected ? "selected" : ""} ${blocked ? "disabled" : ""}>${escapeHtml(player.name)}${escapeHtml(suffix)}</option>`;
+    }).join("");
+    const placeholder = slot.selected ? "" : `<option value="" selected disabled>${choices.length ? "Choose a player" : "No players available"}</option>`;
+    return `<div class="lineup-slot"><span class="slot-number">${index + 1}</span><label>${escapeHtml(slot.title)}<select class="player-select" data-slot="${index}" ${locked ? "disabled" : ""}>${placeholder}${options}</select></label><label>Position<select disabled><option>${index === 0 ? "QB" : "RB · WR · TE"}</option></select></label></div>`;
+  }).join("");
+  $("#save-lineup").disabled = locked;
+  $("#week-lock-note").textContent = !week
+    ? "The competition administrator has not added any weeks yet."
+    : locked ? `Lineups closed at ${localDateTime(week.first_game_at)}.` : `Lineups lock at ${localDateTime(week.first_game_at)}.`;
+}
+
+function renderStandings() {
+  const monthKeys = [...new Set(state.weeks.map((week) => week.month_key))].sort().reverse();
+  const monthFilter = $("#month-filter");
+  const oldValue = monthFilter.value;
+  monthFilter.innerHTML = monthKeys.map((key) => `<option value="${escapeHtml(key)}">${escapeHtml(new Date(`${key}-02T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" }))}</option>`).join("")
+    || '<option value="">No results yet</option>';
+  if (monthKeys.includes(oldValue)) monthFilter.value = oldValue;
+  $("#monthly-title").textContent = monthFilter.value
+    ? `${new Date(`${monthFilter.value}-02T12:00:00`).toLocaleDateString(undefined, { month: "long", year: "numeric" })} table`
+    : "Monthly table";
+  $("#overall-standings").innerHTML = standingsTable(calculateStandings(state.profiles, state.picks, state.stats, state.weeks));
+  $("#monthly-standings").innerHTML = standingsTable(
+    calculateStandings(state.profiles, state.picks, state.stats, state.weeks, monthFilter.value || null),
+  );
+}
+
+function standingsTable(rows) {
+  if (!rows.length) return '<p class="empty-state">No players have joined yet.</p>';
+  return `<div class="table-wrap"><table class="standings-table"><thead><tr><th>#</th><th>Player</th><th>Points</th></tr></thead><tbody>${rows.map((row) => `<tr><td class="rank ${row.rank === 1 ? "first" : ""}">${row.rank}</td><td>${escapeHtml(row.display_name)}</td><td class="score">${row.points} pts</td></tr>`).join("")}</tbody></table></div>`;
+}
+
+function renderStatsEditor() {
+  const weekId = $("#stats-week-select").value || state.selectedWeek;
+  const statByPlayer = new Map(
+    state.stats.filter((row) => String(row.game_week_id) === String(weekId)).map((row) => [String(row.player_id), row]),
+  );
+  $("#stats-editor").innerHTML = `<div class="table-wrap"><table class="standings-table stats-table"><thead><tr><th>Player</th><th>Pos</th><th>Pass TD</th><th>Rush TD</th><th>Rec TD</th><th>Pick-six</th></tr></thead><tbody>${state.players.map((player) => {
+    const row = statByPlayer.get(String(player.id)) || {};
+    return `<tr data-player-id="${escapeHtml(player.id)}"><td>${escapeHtml(player.name)} <span class="muted">${escapeHtml(player.team)}</span></td><td>${escapeHtml(player.position)}</td>${["passing_tds", "rushing_tds", "receiving_tds", "pick_sixes_thrown"].map((key) => `<td><input aria-label="${escapeHtml(player.name)} ${escapeHtml(key.replaceAll("_", " "))}" type="number" min="0" max="99" step="1" value="${Number(row[key] || 0)}"></td>`).join("")}</tr>`;
+  }).join("")}</tbody></table></div>`;
+}
+
+async function saveLineup() {
+  const weekId = $("#week-select").value;
+  const playerIds = [...document.querySelectorAll(".player-select")].map((select) => select.value);
+  const validationError = validateLineup(playerIds, state.players);
+  if (validationError) {
+    showMessage("#lineup-message", validationError, true);
+    return;
+  }
+  const button = $("#save-lineup");
+  button.disabled = true;
+  try {
+    await request("/rest/v1/rpc/save_lineup", {
+      method: "POST",
+      body: JSON.stringify({ p_week_id: Number(weekId), p_player_ids: playerIds.map(Number) }),
+    });
+    await loadCompetition();
+    showMessage("#lineup-message", "Your lineup is saved. Good luck this week!");
+  } catch (error) {
+    showMessage("#lineup-message", error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function refreshLineupTeamChoices() {
+  const selects = [...document.querySelectorAll(".player-select")];
+  const selectedTeams = selects.map((select) => {
+    const player = state.players.find((item) => String(item.id) === select.value);
+    return player?.team;
+  });
+  selects.forEach((select, index) => {
+    [...select.options].forEach((option) => {
+      if (!option.value) return;
+      const player = state.players.find((item) => String(item.id) === option.value);
+      const duplicateTeam = player && selectedTeams.some((team, otherIndex) => otherIndex !== index && team === player.team);
+      if (duplicateTeam && !option.selected) option.disabled = true;
+      else if (!option.textContent.includes("already used this month")) option.disabled = false;
+    });
+  });
+}
+
+async function createWeek(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const date = new Date(values.get("first_game_at"));
+  try {
+    await request("/rest/v1/game_weeks", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({ label: values.get("label").trim(), first_game_at: date.toISOString() }),
+    });
+    form.reset();
+    await loadCompetition();
+    showMessage("#admin-message", "Game week added.");
+  } catch (error) {
+    showMessage("#admin-message", error.message, true);
+  }
+}
+
+async function createPlayer(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  try {
+    await request("/rest/v1/players", {
+      method: "POST",
+      headers: { Prefer: "return=representation" },
+      body: JSON.stringify({
+        name: values.get("name").trim(),
+        position: values.get("position"),
+        team: values.get("team").trim().toUpperCase(),
+      }),
+    });
+    form.reset();
+    await loadCompetition();
+    showMessage("#admin-message", "Player added to the pool.");
+  } catch (error) {
+    showMessage("#admin-message", error.message, true);
+  }
+}
+
+async function saveStats() {
+  const weekId = $("#stats-week-select").value;
+  if (!weekId) {
+    showMessage("#admin-message", "Add a game week before entering stats.", true);
+    return;
+  }
+  const rows = [...$("#stats-editor").querySelectorAll("tbody tr")].map((row) => {
+    const [passing, rushing, receiving, pickSixes] = [...row.querySelectorAll("input")].map((input) => Number(input.value));
+    return {
+      game_week_id: Number(weekId),
+      player_id: Number(row.dataset.playerId),
+      passing_tds: passing,
+      rushing_tds: rushing,
+      receiving_tds: receiving,
+      pick_sixes_thrown: pickSixes,
+    };
+  });
+  if (rows.some((row) => Object.values(row).some((value) => !Number.isInteger(value) || value < 0))) {
+    showMessage("#admin-message", "Stat totals must be non-negative whole numbers.", true);
+    return;
+  }
+  try {
+    await request("/rest/v1/player_stats?on_conflict=game_week_id,player_id", {
+      method: "POST",
+      headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify(rows),
+    });
+    state.stats = await request("/rest/v1/player_stats?select=game_week_id,player_id,passing_tds,rushing_tds,receiving_tds,pick_sixes_thrown");
+    renderStandings();
+    showMessage("#admin-message", "Weekly stats saved and standings updated.");
+  } catch (error) {
+    showMessage("#admin-message", error.message, true);
+  }
+}
+
+$("#signup-toggle").addEventListener("click", () => {
+  state.signup = !state.signup;
+  showMessage("#auth-message", "");
+  renderAuth();
+});
+
+$("#config-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const values = new FormData(event.currentTarget);
+  const url = String(values.get("url")).trim().replace(/\/$/, "");
+  const key = String(values.get("key")).trim();
+  if (!/^https:\/\/[a-z0-9-]+\.supabase\.co$/i.test(url)) {
+    showMessage("#auth-message", "Enter a valid Supabase project URL.", true);
+    return;
+  }
+  state.config = { url, key };
+  localStorage.setItem(configKey, JSON.stringify(state.config));
+  showMessage("#auth-message", "Connection saved. You can now sign in or create an account.");
+});
+
+$("#auth-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const email = String(values.get("email")).trim();
+  const password = String(values.get("password"));
+  const button = form.querySelector('button[type="submit"]');
+  button.disabled = true;
+  showMessage("#auth-message", "");
+  try {
+    if (state.signup) {
+      const displayName = String(values.get("display_name")).trim();
+      if (!displayName) throw new Error("Choose a display name to create your account.");
+      const data = await authRequest("signup", {
+        email,
+        password,
+        data: { display_name: displayName },
+      });
+      if (data.access_token) {
+        setSession(data);
+        await loadCompetition();
+        return;
+      }
+      state.signup = false;
+      renderAuth();
+      showMessage("#auth-message", "Account created. Check your email to confirm it, then sign in.");
+    } else {
+      const data = await authRequest("token?grant_type=password", { email, password });
+      setSession(data);
+      await loadCompetition();
+    }
+  } catch (error) {
+    setSession(null);
+    renderAuth();
+    showMessage("#auth-message", error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#signout-button").addEventListener("click", () => signOut().catch((error) => showToast(error.message)));
+$("#save-lineup").addEventListener("click", saveLineup);
+$("#week-select").addEventListener("change", (event) => {
+  state.selectedWeek = event.target.value;
+  renderLineup();
+});
+$("#lineup-slots").addEventListener("change", refreshLineupTeamChoices);
+$("#month-filter").addEventListener("change", renderStandings);
+$("#stats-week-select").addEventListener("change", renderStatsEditor);
+$("#week-form").addEventListener("submit", createWeek);
+$("#player-form").addEventListener("submit", createPlayer);
+$("#save-stats").addEventListener("click", saveStats);
+document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => activatePanel(tab.dataset.panel)));
+
+async function start() {
+  if (!state.config) {
+    renderAuth();
+    return;
+  }
+  const configForm = $("#config-form");
+  configForm.elements.url.value = state.config.url;
+  configForm.elements.key.value = state.config.key;
+  if (!state.session?.access_token) {
+    renderAuth();
+    return;
+  }
+  try {
+    await loadCompetition();
+  } catch (error) {
+    setSession(null);
+    renderAuth();
+    showMessage("#auth-message", error.message, true);
+  }
+}
+
+start();

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#101b17">
+    <link rel="icon" href="data:,">
+    <title>Golden Touchdowns</title>
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Golden Touchdowns home">
+          <span class="brand-mark" aria-hidden="true">GT</span>
+          <span>GOLDEN <strong>TOUCHDOWNS</strong></span>
+        </a>
+        <div id="account-status" class="account-status"></div>
+      </header>
+
+      <main>
+        <section id="auth-view" class="auth-layout">
+          <div class="hero-copy">
+            <p class="eyebrow">THE NFL PICK’EM</p>
+            <h1>Pick your five.<br><span>Own the month.</span></h1>
+            <p class="hero-description">One quarterback. Four playmakers. Make every touchdown count.</p>
+            <div class="rule-pills">
+              <span>5 players each week</span>
+              <span>One pick per player, per month</span>
+              <span>One player per NFL team, per week</span>
+              <span>Monthly + season standings</span>
+            </div>
+          </div>
+
+          <div class="auth-card">
+            <div class="card-heading">
+              <p class="eyebrow">YOUR COMPETITION</p>
+              <h2>Sign in to play</h2>
+            </div>
+            <form id="auth-form">
+              <label>Email address<input name="email" type="email" autocomplete="email" required></label>
+              <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
+              <label id="display-name-field" class="hidden">Display name<input name="display_name" type="text" maxlength="40" autocomplete="nickname"></label>
+              <div class="auth-actions">
+                <button class="button button-primary" type="submit">Sign in</button>
+                <button id="signup-toggle" class="button button-secondary" type="button">Create account</button>
+              </div>
+              <p id="auth-message" class="form-message" role="status"></p>
+            </form>
+
+            <details class="connection-settings">
+              <summary>Connect competition database</summary>
+              <form id="config-form" class="config-form">
+                <label>Supabase project URL<input name="url" type="url" placeholder="https://your-project.supabase.co" required></label>
+                <label>Supabase anon key<input name="key" type="password" placeholder="Public anon key" required></label>
+                <button class="button button-secondary" type="submit">Save connection</button>
+                <p class="muted small">Use the public anon key only. Never enter a service-role key here.</p>
+              </form>
+            </details>
+          </div>
+        </section>
+
+        <section id="app-view" class="hidden">
+          <div class="welcome-row">
+            <div>
+              <p class="eyebrow">WELCOME TO THE COMPETITION</p>
+              <h1>Make it count, <span id="welcome-name">player</span>.</h1>
+            </div>
+            <button id="signout-button" class="button button-secondary" type="button">Sign out</button>
+          </div>
+
+          <nav class="tabs" aria-label="Competition sections">
+            <button class="tab active" data-panel="standings-panel" type="button">Standings</button>
+            <button class="tab" data-panel="lineup-panel" type="button">My lineup</button>
+            <button id="admin-tab" class="tab hidden" data-panel="admin-panel" type="button">Competition admin</button>
+          </nav>
+
+          <section id="standings-panel" class="tab-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">THE LEADERBOARD</p>
+                <h2>Standings</h2>
+              </div>
+              <label class="month-filter">Monthly table
+                <select id="month-filter" aria-label="Select standings month"></select>
+              </label>
+            </div>
+            <div class="standings-grid">
+              <article class="panel standings-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">SEASON TO DATE</p><h3>Overall table</h3></div>
+                  <span class="panel-icon" aria-hidden="true">🏆</span>
+                </div>
+                <div id="overall-standings"></div>
+              </article>
+              <article class="panel standings-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">SELECTED MONTH</p><h3 id="monthly-title">Monthly table</h3></div>
+                  <span class="panel-icon" aria-hidden="true">📈</span>
+                </div>
+                <div id="monthly-standings"></div>
+              </article>
+            </div>
+          </section>
+
+          <section id="lineup-panel" class="tab-panel hidden">
+            <div class="section-heading">
+              <div><p class="eyebrow">YOUR FIVE</p><h2>Build your lineup</h2></div>
+              <label class="month-filter">Game week
+                <select id="week-select" aria-label="Select game week"></select>
+              </label>
+            </div>
+            <div class="lineup-layout">
+              <article class="panel lineup-panel">
+                <div class="panel-heading">
+                  <div><p class="eyebrow">1 QUARTERBACK · 4 PLAYMAKERS</p><h3>Choose your players</h3></div>
+                </div>
+                <div id="lineup-slots" class="lineup-slots"></div>
+                <div class="lineup-footer">
+                  <p id="lineup-message" class="form-message" role="status"></p>
+                  <button id="save-lineup" class="button button-primary" type="button">Save lineup</button>
+                </div>
+              </article>
+              <aside class="panel rules-panel">
+                <p class="eyebrow">SCORING</p>
+                <h3>Every score matters.</h3>
+                <dl>
+                  <div><dt>QB passing TD</dt><dd>+2 pts</dd></div>
+                  <div><dt>QB rushing TD</dt><dd>+4 pts</dd></div>
+                  <div><dt>Other player TD</dt><dd>+2 pts</dd></div>
+                  <div><dt>Hat trick (3+ TDs)</dt><dd>+5 pts</dd></div>
+                  <div><dt>QB pick-six thrown</dt><dd>−5 pts</dd></div>
+                </dl>
+                <p class="muted small">A player can only appear in your lineup once per competition month, and each lineup can include only one player per NFL team. Cross-month weeks use the month of the first game.</p>
+                <p id="week-lock-note" class="lock-note"></p>
+              </aside>
+            </div>
+          </section>
+
+          <section id="admin-panel" class="tab-panel hidden">
+            <div class="section-heading">
+              <div><p class="eyebrow">MANAGE THE SEASON</p><h2>Competition admin</h2></div>
+            </div>
+            <div class="admin-grid">
+              <article class="panel">
+                <p class="eyebrow">SCHEDULE</p><h3>Add a game week</h3>
+                <form id="week-form" class="stack-form">
+                  <label>Week name<input name="label" placeholder="Week 1" maxlength="40" required></label>
+                  <label>First game kickoff<input name="first_game_at" type="datetime-local" required></label>
+                  <button class="button button-primary" type="submit">Add game week</button>
+                </form>
+              </article>
+              <article class="panel">
+                <p class="eyebrow">PLAYER POOL</p><h3>Add a player</h3>
+                <form id="player-form" class="stack-form">
+                  <label>Player name<input name="name" maxlength="80" required></label>
+                  <label>Position<select name="position" required><option value="QB">Quarterback (QB)</option><option value="RB">Running back (RB)</option><option value="WR">Wide receiver (WR)</option><option value="TE">Tight end (TE)</option></select></label>
+                  <label>Team<input name="team" maxlength="3" placeholder="e.g. KC" required></label>
+                  <button class="button button-primary" type="submit">Add player</button>
+                </form>
+              </article>
+              <article class="panel admin-stats-card">
+                <p class="eyebrow">RESULTS</p><h3>Enter weekly stats</h3>
+                <label>Game week<select id="stats-week-select"></select></label>
+                <p class="muted small">Enter touchdowns scored by each player. Passing TDs are credited to the quarterback; rushing and receiving TDs to the scorer.</p>
+                <div id="stats-editor"></div>
+                <button id="save-stats" class="button button-primary" type="button">Save stats</button>
+                <p id="admin-message" class="form-message" role="status"></p>
+              </article>
+            </div>
+          </section>
+          <div id="app-message" class="toast" role="status"></div>
+        </section>
+      </main>
+      <footer><span>GOLDEN TOUCHDOWNS</span><span>Built for Sunday glory.</span></footer>
+    </div>
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>
