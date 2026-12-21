@@ -52,15 +52,6 @@ main { min-height: calc(100vh - 146px); }
 .field-number { fill: #edfff0d9; font: 800 24px system-ui, sans-serif; text-anchor: middle; }
 .goal-post { fill: none; stroke: var(--gold); stroke-width: 8; stroke-linecap: round; stroke-linejoin: round; }
 .goal-post-base { stroke: var(--gold-bright); stroke-width: 5; stroke-linecap: round; }
-.football-art ellipse { fill: #9b5729; stroke: #f3d9b7; stroke-width: 2; }
-.football-art path { fill: none; stroke: #f3d9b7; stroke-width: 2.5; stroke-linecap: round; }
-.field-marker circle { fill: #071329; stroke: var(--gold); stroke-width: 2; }
-.field-marker text { fill: var(--gold); font: 900 10px system-ui, sans-serif; text-anchor: middle; }
-.football-gallery { display: flex; justify-content: center; gap: 13px; margin-top: 18px; }
-.football-tile { display: grid; width: 66px; height: 54px; place-items: center; border: 1px solid #ffffff2a; border-radius: 10px; background: #132849; }
-.football-tile svg { width: 46px; height: 38px; fill: #9b5729; stroke: #f0d7b6; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.helmet-tile svg { fill: #ffd53d; stroke: #071329; }
-.field-tile svg { fill: #17683f; stroke: #e5ffe5; }
 .auth-card, .panel { border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(145deg, #142747, #0d1b35); box-shadow: 0 20px 60px #00000038; }
 .auth-card { padding: 30px; }
 .card-heading { margin-bottom: 24px; }
