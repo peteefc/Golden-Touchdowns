@@ -7,9 +7,25 @@ export function getPlayersForTeam(players, positions, team, usedInMonth, selecte
   );
 }
 
+export function getWeeklySelections(week, picks, profiles, now = Date.now()) {
+  const kickoff = Date.parse(week?.first_game_at);
+  if (!Number.isFinite(kickoff) || kickoff > now) return null;
+
+  const picksByProfile = new Map();
+  for (const pick of picks) {
+    const profilePicks = picksByProfile.get(pick.profile_id) || [];
+    profilePicks.push(pick);
+    picksByProfile.set(pick.profile_id, profilePicks);
+  }
+  return profiles.map((profile) => ({
+    ...profile,
+    picks: (picksByProfile.get(profile.id) || []).sort((a, b) => a.slot - b.slot),
+  }));
+}
+
 export function validateLineup(playerIds, players) {
   if (!Array.isArray(playerIds) || playerIds.length !== 5 || playerIds.some((id) => !id)) {
-    return "Choose one quarterback and four playmakers before saving.";
+    return "Choose one quarterback and four players before saving.";
   }
   if (new Set(playerIds.map(String)).size !== 5) {
     return "Each of your five picks must be a different player.";
@@ -21,7 +37,7 @@ export function validateLineup(playerIds, players) {
     return "Choose exactly one quarterback.";
   }
   if (selected.some((player) => !["QB", "RB", "WR", "TE"].includes(player.position))) {
-    return "Choose only a quarterback and eligible attacking players.";
+    return "Choose a quarterback and eligible players.";
   }
   if (new Set(selected.map((player) => player.team)).size !== 5) {
     return "Choose no more than one player from each NFL team.";

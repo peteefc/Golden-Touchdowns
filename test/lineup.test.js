@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getPlayersForTeam, validateLineup } from "../src/lineup.js";
+import { getPlayersForTeam, getWeeklySelections, validateLineup } from "../src/lineup.js";
 import { NFL_TEAMS } from "../src/teams.js";
 
 const roster = [
@@ -45,5 +45,36 @@ test("hides players already used this month except the slot's current pick", () 
   assert.deepEqual(
     getPlayersForTeam(roster, ["RB", "WR", "TE"], "SF", usedPlayers, "2").map((player) => player.id),
     [2],
+  );
+});
+
+test("keeps weekly selections hidden until the first kickoff", () => {
+  const week = { first_game_at: "2025-09-04T20:00:00Z" };
+  const picks = [{ profile_id: "one", slot: 1, player: { name: "Quarterback" } }];
+  const profiles = [{ id: "one", display_name: "Player One" }];
+
+  assert.equal(getWeeklySelections(week, picks, profiles, Date.parse("2025-09-04T19:59:59Z")), null);
+});
+
+test("shows each profile's picks after kickoff and includes profiles without a lineup", () => {
+  const week = { first_game_at: "2025-09-04T20:00:00Z" };
+  const picks = [
+    { profile_id: "one", slot: 2, player: { name: "Receiver" } },
+    { profile_id: "one", slot: 1, player: { name: "Quarterback" } },
+  ];
+  const profiles = [
+    { id: "one", display_name: "Player One" },
+    { id: "two", display_name: "Player Two" },
+  ];
+
+  assert.deepEqual(
+    getWeeklySelections(week, picks, profiles, Date.parse("2025-09-04T20:00:00Z")).map((row) => ({
+      display_name: row.display_name,
+      picks: row.picks.map((pick) => pick.player.name),
+    })),
+    [
+      { display_name: "Player One", picks: ["Quarterback", "Receiver"] },
+      { display_name: "Player Two", picks: [] },
+    ],
   );
 });

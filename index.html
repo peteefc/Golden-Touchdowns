@@ -23,7 +23,7 @@
           <div class="hero-copy">
             <p class="eyebrow">THE NFL PICK’EM</p>
             <h1>Pick your five.<br><span>Own the month.</span></h1>
-            <p class="hero-description">One quarterback. Four playmakers. Make every touchdown count.</p>
+            <p class="hero-description">One quarterback. Four players. Make every touchdown count.</p>
             <div class="field-art" aria-hidden="true">
               <svg viewBox="0 0 760 280" role="presentation">
                 <rect class="field-surface" x="30" y="52" width="700" height="198" rx="8"></rect>
@@ -86,6 +86,7 @@
           <nav class="tabs" aria-label="Competition sections">
             <button class="tab active" data-panel="standings-panel" type="button">Standings</button>
             <button class="tab" data-panel="lineup-panel" type="button">My lineup</button>
+            <button class="tab" data-panel="weekly-picks-panel" type="button">Weekly selections</button>
             <button id="admin-tab" class="tab hidden" data-panel="admin-panel" type="button">Competition admin</button>
           </nav>
 
@@ -117,6 +118,18 @@
             </div>
           </section>
 
+          <section id="weekly-picks-panel" class="tab-panel hidden">
+            <div class="section-heading">
+              <div><p class="eyebrow">THE WEEKLY REVEAL</p><h2>Everyone’s selections</h2></div>
+              <label class="month-filter">Game week
+                <select id="weekly-week-select" aria-label="Select week to view selections"></select>
+              </label>
+            </div>
+            <article class="panel weekly-picks-panel">
+              <div id="weekly-selections-table"></div>
+            </article>
+          </section>
+
           <section id="lineup-panel" class="tab-panel hidden">
             <div class="section-heading">
               <div><p class="eyebrow">YOUR FIVE</p><h2>Build your lineup</h2></div>
@@ -127,7 +140,7 @@
             <div class="lineup-layout">
               <article class="panel lineup-panel">
                 <div class="panel-heading">
-                  <div><p class="eyebrow">1 QUARTERBACK · 4 PLAYMAKERS</p><h3>Choose your players</h3></div>
+                  <div><p class="eyebrow">1 QUARTERBACK · 4 PLAYERS</p><h3>Choose your players</h3></div>
                 </div>
                 <div id="lineup-slots" class="lineup-slots"></div>
                 <div class="lineup-footer">

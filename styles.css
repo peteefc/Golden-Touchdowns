@@ -83,7 +83,7 @@ form label + label { margin-top: 15px; }
 .welcome-row { display: flex; align-items: center; justify-content: space-between; padding: 48px 0 28px; }
 .welcome-row h1 { margin: 0; font-size: clamp(32px, 4vw, 48px); }
 .welcome-row h1 span { text-transform: capitalize; }
-.tabs { display: flex; gap: 23px; border-bottom: 1px solid var(--line); }
+.tabs { display: flex; flex-wrap: wrap; gap: 23px; border-bottom: 1px solid var(--line); }
 .tab { position: relative; padding: 15px 2px; border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; }
 .tab.active { color: var(--gold); }
 .tab.active::after { position: absolute; right: 0; bottom: -1px; left: 0; height: 3px; background: var(--gold); content: ""; }
@@ -104,6 +104,13 @@ form label + label { margin-top: 15px; }
 .standings-table td { padding: 12px 9px; border-top: 1px solid #ffffff12; color: #e3eaf4; font-size: 12px; }
 .standings-table td:first-child, .standings-table th:first-child { padding-left: 2px; width: 36px; }
 .standings-table td:last-child, .standings-table th:last-child { text-align: right; }
+.weekly-picks-table { min-width: 760px; }
+.weekly-picks-table th:first-child, .weekly-picks-table td:first-child { width: auto; }
+.weekly-picks-table th:last-child, .weekly-picks-table td:last-child { text-align: left; }
+.weekly-picks-table .selection-owner { font-weight: 800; }
+.pick-team { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+.reveal-lock, .reveal-open { margin: 0 0 16px; color: var(--muted); line-height: 1.6; }
+.reveal-open { color: var(--gold); }
 .rank { color: var(--muted); }
 .rank.first { color: var(--gold); font-weight: 900; }
 .score { color: var(--gold) !important; font-weight: 900; }

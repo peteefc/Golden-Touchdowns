@@ -251,7 +251,7 @@ begin
   from public.players
   where id = any(p_player_ids) and active;
   if player_count <> 5 or quarterback_count <> 1 then
-    raise exception 'Select one active quarterback and four active playmakers.';
+    raise exception 'Select one active quarterback and four active players.';
   end if;
   if team_count <> 5 then
     raise exception 'Select no more than one player from each NFL team.';
@@ -331,8 +331,18 @@ create policy "Admins can manage players"
   with check (public.is_competition_admin());
 
 drop policy if exists "Authenticated users can read picks" on public.picks;
-create policy "Authenticated users can read picks"
-  on public.picks for select to authenticated using (true);
+drop policy if exists "Users read own or revealed weekly picks" on public.picks;
+create policy "Users read own or revealed weekly picks"
+  on public.picks for select to authenticated
+  using (
+    profile_id = (select auth.uid())
+    or exists (
+      select 1
+      from public.game_weeks
+      where game_weeks.id = picks.game_week_id
+        and game_weeks.first_game_at <= now()
+    )
+  );
 
 drop policy if exists "Authenticated users can read player stats" on public.player_stats;
 create policy "Authenticated users can read player stats"

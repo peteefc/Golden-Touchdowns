@@ -1,5 +1,5 @@
 import { calculateStandings } from "./scoring.js";
-import { getPlayersForTeam, validateLineup } from "./lineup.js";
+import { getPlayersForTeam, getWeeklySelections, validateLineup } from "./lineup.js";
 import { NFL_TEAMS } from "./teams.js";
 
 const configKey = "golden-touchdowns-supabase";
@@ -15,10 +15,15 @@ const state = {
   stats: [],
   profiles: [],
   selectedWeek: "",
+  selectedRevealWeek: "",
   lineupDraftWeek: "",
   lineupDraft: {},
+  revealedPicks: [],
+  revealError: "",
+  refreshingReveal: false,
   signup: false,
 };
+let revealRefreshQueued = false;
 
 const $ = (selector) => document.querySelector(selector);
 const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({
@@ -112,12 +117,14 @@ function renderApp() {
   renderWeeks();
   renderLineup();
   renderStandings();
+  renderWeeklySelections();
   if (state.isAdmin) renderStatsEditor();
 }
 
 function activatePanel(panelId) {
   document.querySelectorAll(".tab").forEach((tab) => tab.classList.toggle("active", tab.dataset.panel === panelId));
   document.querySelectorAll(".tab-panel").forEach((panel) => panel.classList.toggle("hidden", panel.id !== panelId));
+  if (panelId === "weekly-picks-panel") void refreshWeeklySelections();
 }
 
 function showToast(message) {
@@ -145,6 +152,11 @@ async function loadCompetition() {
   state.picks = picks || [];
   state.stats = stats || [];
   state.profiles = profiles || [];
+  if (!state.selectedRevealWeek || !state.weeks.some((week) => String(week.id) === state.selectedRevealWeek)) {
+    const latestStarted = [...state.weeks].reverse().find((week) => Date.parse(week.first_game_at) <= Date.now());
+    const nextWeek = state.weeks.find((week) => Date.parse(week.first_game_at) > Date.now());
+    state.selectedRevealWeek = String(latestStarted?.id ?? nextWeek?.id ?? state.weeks.at(-1)?.id ?? "");
+  }
   if (!state.selectedWeek || !state.weeks.some((week) => String(week.id) === state.selectedWeek)) {
     const nextWeek = state.weeks.find((week) => new Date(week.first_game_at).getTime() > Date.now());
     state.selectedWeek = String(nextWeek?.id ?? state.weeks.at(-1)?.id ?? "");
@@ -158,8 +170,10 @@ function renderWeeks() {
   )).join("");
   $("#week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
   $("#stats-week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
+  $("#weekly-week-select").innerHTML = weekOptions || '<option value="">No game weeks yet</option>';
   $("#week-select").value = state.selectedWeek;
   $("#stats-week-select").value = state.selectedWeek;
+  $("#weekly-week-select").value = state.selectedRevealWeek;
 }
 
 function renderLineup() {
@@ -190,7 +204,7 @@ function renderLineup() {
   const slots = [
     { title: "Quarterback", positions: ["QB"] },
     ...Array.from({ length: 4 }, (_, index) => ({
-      title: `Playmaker ${index + 1}`,
+      title: `Player ${index + 1}`,
       positions: ["RB", "WR", "TE"],
     })),
   ];
@@ -225,6 +239,73 @@ function renderLineup() {
   $("#week-lock-note").textContent = !week
     ? "The competition administrator has not added any weeks yet."
     : locked ? `Lineups closed at ${localDateTime(week.first_game_at)}.` : `Lineups lock at ${localDateTime(week.first_game_at)}.`;
+}
+
+function renderWeeklySelections() {
+  const week = state.weeks.find((item) => String(item.id) === state.selectedRevealWeek);
+  const table = $("#weekly-selections-table");
+  if (!week) {
+    table.innerHTML = '<p class="empty-state">No game weeks are available yet.</p>';
+    return;
+  }
+  const selections = getWeeklySelections(week, state.revealedPicks, state.profiles);
+  if (!selections) {
+    table.innerHTML = `<p class="reveal-lock" role="status">Everyone’s selections unlock at the first kickoff: ${escapeHtml(localDateTime(week.first_game_at))}.</p>`;
+    return;
+  }
+  if (state.revealError) {
+    table.innerHTML = `<p class="form-message error" role="alert">${escapeHtml(state.revealError)}</p>`;
+    return;
+  }
+  if (!selections.length) {
+    table.innerHTML = '<p class="empty-state">No competition players yet.</p>';
+    return;
+  }
+
+  const pickCells = (picks) => Array.from({ length: 5 }, (_, index) => {
+    const pick = picks.find((item) => item.slot === index + 1);
+    if (!pick?.player) return '<td class="muted">—</td>';
+    return `<td>${escapeHtml(pick.player.name)}<span class="pick-team">${escapeHtml(pick.player.team)} · ${escapeHtml(pick.player.position)}</span></td>`;
+  }).join("");
+  table.innerHTML = `<p class="reveal-open" role="status">Selections are visible for ${escapeHtml(week.label)}. This board refreshes automatically.</p><div class="table-wrap"><table class="standings-table weekly-picks-table"><thead><tr><th>Player</th><th>QB</th><th>Player 1</th><th>Player 2</th><th>Player 3</th><th>Player 4</th></tr></thead><tbody>${selections.map((entry) => `<tr><td class="selection-owner">${escapeHtml(entry.display_name)}</td>${entry.picks.length ? pickCells(entry.picks) : '<td class="muted" colspan="5">No lineup submitted</td>'}</tr>`).join("")}</tbody></table></div>`;
+}
+
+async function refreshWeeklySelections() {
+  if (state.refreshingReveal) {
+    revealRefreshQueued = true;
+    return;
+  }
+  const week = state.weeks.find((item) => String(item.id) === state.selectedRevealWeek);
+  const kickoff = Date.parse(week?.first_game_at);
+  if (!Number.isFinite(kickoff) || kickoff > Date.now()) {
+    state.revealedPicks = [];
+    state.revealError = "";
+    renderWeeklySelections();
+    return;
+  }
+
+  const requestedWeekId = String(week.id);
+  state.refreshingReveal = true;
+  try {
+    const picks = await request(
+      `/rest/v1/picks?select=profile_id,game_week_id,player_id,slot,player:players(id,name,position,team)&game_week_id=eq.${encodeURIComponent(week.id)}&order=profile_id.asc,slot.asc`,
+    );
+    if (state.selectedRevealWeek === requestedWeekId) {
+      state.revealedPicks = picks;
+      state.revealError = "";
+    }
+  } catch (error) {
+    if (state.selectedRevealWeek === requestedWeekId) {
+      state.revealError = `Could not load weekly selections: ${error.message}`;
+    }
+  } finally {
+    state.refreshingReveal = false;
+    renderWeeklySelections();
+    if (revealRefreshQueued) {
+      revealRefreshQueued = false;
+      void refreshWeeklySelections();
+    }
+  }
 }
 
 function renderStandings() {
@@ -424,12 +505,24 @@ $("#week-select").addEventListener("change", (event) => {
   state.lineupDraftWeek = "";
   renderLineup();
 });
+$("#weekly-week-select").addEventListener("change", (event) => {
+  state.selectedRevealWeek = event.target.value;
+  state.revealedPicks = [];
+  state.revealError = "";
+  renderWeeklySelections();
+  void refreshWeeklySelections();
+});
 $("#lineup-slots").addEventListener("change", refreshLineupTeamChoices);
 $("#month-filter").addEventListener("change", renderStandings);
 $("#stats-week-select").addEventListener("change", renderStatsEditor);
 $("#player-form").addEventListener("submit", createPlayer);
 $("#save-stats").addEventListener("click", saveStats);
 document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => activatePanel(tab.dataset.panel)));
+window.setInterval(() => {
+  if (!$("#app-view").classList.contains("hidden") && !$("#weekly-picks-panel").classList.contains("hidden")) {
+    void refreshWeeklySelections();
+  }
+}, 30_000);
 
 async function start() {
   if (!state.config) {
