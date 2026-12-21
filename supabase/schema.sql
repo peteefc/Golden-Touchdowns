@@ -40,6 +40,102 @@ alter table public.players add column if not exists nflverse_player_id text;
 create unique index if not exists players_nflverse_player_id_key
   on public.players (nflverse_player_id);
 
+create or replace function public.sync_player_roster(p_players jsonb)
+returns integer
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  incoming record;
+  matched_player_id bigint;
+  synced_count integer := 0;
+begin
+  if (select auth.role()) <> 'service_role' then
+    raise exception 'Only the scheduled NFL roster importer can sync the player pool.';
+  end if;
+  if jsonb_typeof(p_players) is distinct from 'array' then
+    raise exception 'The NFL player roster must be a JSON array.';
+  end if;
+  if jsonb_array_length(p_players) = 0 then
+    raise exception 'The NFL player roster cannot be empty.';
+  end if;
+
+  update public.players
+  set active = false
+  where nflverse_player_id is not null;
+
+  for incoming in
+    select distinct on (
+      coalesce(nullif(btrim(roster.nflverse_player_id), ''), lower(btrim(roster.name)) || ':' || upper(btrim(roster.team)))
+    )
+      nullif(btrim(roster.nflverse_player_id), '') as nflverse_player_id,
+      btrim(roster.name) as name,
+      upper(btrim(roster.position)) as position,
+      upper(btrim(roster.team)) as team
+    from jsonb_to_recordset(p_players) as roster(
+      nflverse_player_id text,
+      name text,
+      position text,
+      team text,
+      active boolean
+    )
+    where roster.active is true
+      and nullif(btrim(roster.name), '') is not null
+      and upper(btrim(roster.position)) in ('QB', 'RB', 'WR', 'TE')
+      and upper(btrim(roster.team)) in (
+        'ARI', 'ATL', 'BAL', 'BUF', 'CAR', 'CHI', 'CIN', 'CLE',
+        'DAL', 'DEN', 'DET', 'GB', 'HOU', 'IND', 'JAX', 'KC',
+        'LA', 'LAC', 'LV', 'MIA', 'MIN', 'NE', 'NO', 'NYG',
+        'NYJ', 'PHI', 'PIT', 'SEA', 'SF', 'TB', 'TEN', 'WAS'
+      )
+    order by coalesce(
+      nullif(btrim(roster.nflverse_player_id), ''),
+      lower(btrim(roster.name)) || ':' || upper(btrim(roster.team))
+    )
+  loop
+    matched_player_id := null;
+
+    if incoming.nflverse_player_id is not null then
+      select id into matched_player_id
+      from public.players
+      where nflverse_player_id = incoming.nflverse_player_id;
+    end if;
+
+    if matched_player_id is null then
+      select id into matched_player_id
+      from public.players
+      where nflverse_player_id is null
+        and lower(btrim(name)) = lower(incoming.name)
+        and upper(team) = incoming.team;
+    end if;
+
+    if matched_player_id is null then
+      insert into public.players (name, position, team, nflverse_player_id, active)
+      values (incoming.name, incoming.position, incoming.team, incoming.nflverse_player_id, true);
+    else
+      update public.players
+      set name = incoming.name,
+          position = incoming.position,
+          team = incoming.team,
+          nflverse_player_id = coalesce(incoming.nflverse_player_id, nflverse_player_id),
+          active = true
+      where id = matched_player_id;
+    end if;
+
+    synced_count := synced_count + 1;
+  end loop;
+
+  if synced_count = 0 then
+    raise exception 'The NFL player roster contained no eligible players.';
+  end if;
+  return synced_count;
+end;
+$$;
+
+revoke all on function public.sync_player_roster(jsonb) from public, anon, authenticated;
+grant execute on function public.sync_player_roster(jsonb) to service_role;
+
 create table if not exists public.picks (
   profile_id uuid not null references public.profiles (id) on delete cascade,
   game_week_id bigint not null references public.game_weeks (id) on delete cascade,

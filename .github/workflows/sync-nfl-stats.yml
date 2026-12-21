@@ -1,4 +1,4 @@
-name: Sync NFL schedule and stats
+name: Sync NFL schedule, roster and stats
 
 on:
   schedule:
@@ -32,5 +32,6 @@ jobs:
         with:
           node-version: 22
       - run: npm test
+      - run: node scripts/sync-nfl-roster.js
       - run: node scripts/sync-nfl-schedule.js
       - run: node scripts/sync-nfl-stats.js

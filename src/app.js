@@ -1,5 +1,6 @@
 import { calculateStandings } from "./scoring.js";
 import { getPlayersForTeam, validateLineup } from "./lineup.js";
+import { NFL_TEAMS } from "./teams.js";
 
 const configKey = "golden-touchdowns-supabase";
 const sessionKey = "golden-touchdowns-session";
@@ -169,10 +170,14 @@ function renderLineup() {
     .sort((a, b) => a.slot - b.slot);
   if (state.lineupDraftWeek !== state.selectedWeek) {
     state.lineupDraftWeek = state.selectedWeek;
-    state.lineupDraft = Object.fromEntries(currentPicks.map((pick) => [
-      pick.slot,
-      { playerId: String(pick.player_id), team: pick.player?.team || "" },
-    ]));
+    const picksBySlot = new Map(currentPicks.map((pick) => [pick.slot, pick]));
+    state.lineupDraft = Object.fromEntries(Array.from({ length: 5 }, (_, index) => {
+      const pick = picksBySlot.get(index + 1);
+      return [
+        index + 1,
+        { playerId: pick ? String(pick.player_id) : "", team: pick?.player?.team || "" },
+      ];
+    }));
   }
   const usedInMonth = new Set(
     state.picks
@@ -193,14 +198,13 @@ function renderLineup() {
     const slotNumber = index + 1;
     const draft = state.lineupDraft[slotNumber] || { playerId: "", team: "" };
     const eligiblePlayers = state.players.filter((player) => slot.positions.includes(player.position));
-    const teams = [...new Set(eligiblePlayers.map((player) => player.team))].sort();
     const selectedPlayer = eligiblePlayers.find((player) => String(player.id) === draft.playerId);
     const selectedTeam = selectedPlayer?.team || draft.team;
-    const teamOptions = teams.map((team) => {
+    const teamOptions = NFL_TEAMS.map(({ code, name }) => {
       const usedByAnotherSlot = Object.entries(state.lineupDraft).some(
-        ([otherSlot, selection]) => Number(otherSlot) !== slotNumber && selection.team === team,
+        ([otherSlot, selection]) => Number(otherSlot) !== slotNumber && selection.team === code,
       );
-      return `<option value="${escapeHtml(team)}" ${team === selectedTeam ? "selected" : ""} ${usedByAnotherSlot && team !== selectedTeam ? "disabled" : ""}>${escapeHtml(team)}${usedByAnotherSlot && team !== selectedTeam ? " · team already used" : ""}</option>`;
+      return `<option value="${escapeHtml(code)}" ${code === selectedTeam ? "selected" : ""} ${usedByAnotherSlot && code !== selectedTeam ? "disabled" : ""}>${escapeHtml(name)} (${escapeHtml(code)})${usedByAnotherSlot && code !== selectedTeam ? " · team already used" : ""}</option>`;
     }).join("");
     const choices = getPlayersForTeam(
       eligiblePlayers,
@@ -214,7 +218,7 @@ function renderLineup() {
       return `<option value="${escapeHtml(player.id)}" ${selected ? "selected" : ""}>${escapeHtml(player.name)} · ${escapeHtml(player.position)}</option>`;
     }).join("");
     const teamPlaceholder = selectedTeam ? "" : '<option value="" selected disabled>Choose a team</option>';
-    const playerPlaceholder = draft.playerId ? "" : `<option value="" selected disabled>${selectedTeam ? (choices.length ? "Choose a player" : "No players on this team") : "Choose a team first"}</option>`;
+    const playerPlaceholder = draft.playerId ? "" : `<option value="" selected disabled>${selectedTeam ? (choices.length ? "Choose a player" : "No players loaded — run the NFL roster sync") : "Choose a team first"}</option>`;
     return `<div class="lineup-slot"><span class="slot-number">${slotNumber}</span><label>${escapeHtml(slot.title)} · Team<select class="team-select" data-slot="${slotNumber}" ${locked ? "disabled" : ""}>${teamPlaceholder}${teamOptions}</select></label><label>${escapeHtml(slot.title)} · Player<select class="player-select" data-slot="${slotNumber}" ${locked || !selectedTeam ? "disabled" : ""}>${playerPlaceholder}${options}</select></label></div>`;
   }).join("");
   $("#save-lineup").disabled = locked;
