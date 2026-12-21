@@ -22,6 +22,7 @@ const state = {
   revealError: "",
   refreshingReveal: false,
   signup: false,
+  passwordRecoveryToken: "",
 };
 let revealRefreshQueued = false;
 
@@ -99,9 +100,13 @@ function renderAuth() {
   $("#auth-view").classList.remove("hidden");
   $("#app-view").classList.add("hidden");
   $("#account-status").textContent = "";
+  $("#auth-form").classList.toggle("hidden", Boolean(state.passwordRecoveryToken));
+  $("#password-reset-form").classList.toggle("hidden", !state.passwordRecoveryToken);
   $("#display-name-field").classList.toggle("hidden", !state.signup);
+  $("#forgot-password").classList.toggle("hidden", state.signup);
   $("#signup-toggle").textContent = state.signup ? "Back to sign in" : "Create account";
   $("#auth-form").querySelector('button[type="submit"]').textContent = state.signup ? "Create account" : "Sign in";
+  $("#signup-toggle").classList.toggle("hidden", Boolean(state.passwordRecoveryToken));
 }
 
 function renderApp() {
@@ -444,6 +449,72 @@ $("#signup-toggle").addEventListener("click", () => {
   renderAuth();
 });
 
+$("#forgot-password").addEventListener("click", async () => {
+  const email = $("#auth-form").elements.email.value.trim();
+  if (!email) {
+    showMessage("#auth-message", "Enter your email address first, then choose Forgot password.", true);
+    $("#auth-form").elements.email.focus();
+    return;
+  }
+  const button = $("#forgot-password");
+  button.disabled = true;
+  showMessage("#auth-message", "");
+  try {
+    const redirectTo = `${window.location.origin}${window.location.pathname}`;
+    await authRequest(`recover?redirect_to=${encodeURIComponent(redirectTo)}`, { email });
+    showMessage("#auth-message", "If an account exists for that email, a password reset link is on its way.");
+  } catch (error) {
+    showMessage("#auth-message", error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
+$("#password-reset-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const values = new FormData(event.currentTarget);
+  const password = String(values.get("password"));
+  const confirmation = String(values.get("confirm_password"));
+  if (password !== confirmation) {
+    showMessage("#reset-message", "The passwords do not match.", true);
+    return;
+  }
+  if (!state.config || !state.passwordRecoveryToken) {
+    showMessage("#reset-message", "The reset link is invalid or expired. Request a new one and try again.", true);
+    return;
+  }
+
+  const button = event.currentTarget.querySelector('button[type="submit"]');
+  button.disabled = true;
+  showMessage("#reset-message", "");
+  try {
+    const response = await fetch(`${state.config.url.replace(/\/$/, "")}/auth/v1/user`, {
+      method: "PUT",
+      headers: {
+        apikey: state.config.key,
+        Authorization: `Bearer ${state.passwordRecoveryToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ password }),
+    });
+    const text = await response.text();
+    let data;
+    try { data = text ? JSON.parse(text) : null; } catch { data = text; }
+    if (!response.ok) throw new Error(clientError(data, `Password update failed (${response.status}).`));
+
+    state.passwordRecoveryToken = "";
+    setSession(null);
+    window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}`);
+    event.currentTarget.reset();
+    renderAuth();
+    showMessage("#auth-message", "Your password has been updated. Sign in with your new password.");
+  } catch (error) {
+    showMessage("#reset-message", error.message, true);
+  } finally {
+    button.disabled = false;
+  }
+});
+
 $("#config-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const values = new FormData(event.currentTarget);
@@ -525,6 +596,18 @@ window.setInterval(() => {
 }, 30_000);
 
 async function start() {
+  const hash = new URLSearchParams(window.location.hash.slice(1));
+  if (hash.get("type") === "recovery") {
+    state.passwordRecoveryToken = hash.get("access_token") || "";
+    renderAuth();
+    if (!state.passwordRecoveryToken) {
+      showMessage("#auth-message", "This password reset link is invalid or expired. Request a new one.", true);
+    }
+    if (!state.config) {
+      showMessage("#reset-message", "Connect your competition database to finish resetting your password.", true);
+    }
+    return;
+  }
   if (!state.config) {
     renderAuth();
     return;

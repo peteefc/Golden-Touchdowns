@@ -12,7 +12,6 @@
     <div class="page-shell">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Golden Touchdowns home">
-          <span class="brand-mark" aria-hidden="true">GT</span>
           <span>GOLDEN <strong>TOUCHDOWNS</strong></span>
         </a>
         <div id="account-status" class="account-status"></div>
@@ -22,8 +21,8 @@
         <section id="auth-view" class="auth-layout">
           <div class="hero-copy">
             <p class="eyebrow">THE NFL PICK’EM</p>
-            <h1>Pick your five.<br><span>Own the month.</span></h1>
-            <p class="hero-description">One quarterback. Four players. Make every touchdown count.</p>
+            <h1>Pick your five.<br><span>Make every touchdown count.</span></h1>
+            <p class="hero-description">Pick a quarterback and four players to chase touchdown glory.</p>
             <div class="field-art" aria-hidden="true">
               <svg viewBox="0 0 760 280" role="presentation">
                 <rect class="field-surface" x="30" y="52" width="700" height="198" rx="8"></rect>
@@ -36,13 +35,19 @@
                 <text class="field-number" x="562" y="159">20</text>
                 <path class="goal-post" d="M674 174V25h48 M698 25v27"></path>
                 <path class="goal-post-base" d="M690 52h16"></path>
+                <g class="football-art" transform="translate(356 108) rotate(-23)">
+                  <ellipse rx="39" ry="23"></ellipse>
+                  <path d="M-22 0h44 M-5 -9v18 M2 -9v18 M9 -9v18"></path>
+                  <path d="M-28 -13q28-20 56 0 M-28 13q28 20 56 0"></path>
+                </g>
+                <g class="field-marker" transform="translate(168 94)"><circle r="19"></circle><text y="4">QB</text></g>
+                <g class="field-marker" transform="translate(551 205)"><circle r="19"></circle><text y="4">TD</text></g>
               </svg>
             </div>
-            <div class="rule-pills">
-              <span>5 players each week</span>
-              <span>One pick per player, per month</span>
-              <span>One player per NFL team, per week</span>
-              <span>Monthly + season standings</span>
+            <div class="football-gallery" aria-label="American football artwork">
+              <span class="football-tile"><svg viewBox="0 0 64 42" aria-hidden="true"><ellipse cx="32" cy="21" rx="27" ry="15"></ellipse><path d="M18 21h28M27 15v12M32 14v14M37 15v12"></path></svg></span>
+              <span class="football-tile helmet-tile" aria-hidden="true"><svg viewBox="0 0 64 52"><path d="M9 29C9 14 20 5 35 5c12 0 21 9 21 21v9H35c-5 0-8 3-8 8H16c0-6-2-10-7-14Z"></path><path d="M35 35h23v8H29M45 15v12M53 16v11"></path></svg></span>
+              <span class="football-tile field-tile" aria-hidden="true"><svg viewBox="0 0 64 52"><rect x="5" y="6" width="54" height="40" rx="5"></rect><path d="M16 7v38M27 7v38M38 7v38M49 7v38M5 15h54M5 37h54"></path></svg></span>
             </div>
           </div>
 
@@ -55,11 +60,23 @@
               <label>Email address<input name="email" type="email" autocomplete="email" required></label>
               <label>Password<input name="password" type="password" autocomplete="current-password" minlength="8" required></label>
               <label id="display-name-field" class="hidden">Display name<input name="display_name" type="text" maxlength="40" autocomplete="nickname"></label>
+              <button id="forgot-password" class="text-link" type="button">Forgot password?</button>
               <div class="auth-actions">
                 <button class="button button-primary" type="submit">Sign in</button>
                 <button id="signup-toggle" class="button button-secondary" type="button">Create account</button>
               </div>
               <p id="auth-message" class="form-message" role="status"></p>
+            </form>
+
+            <form id="password-reset-form" class="hidden">
+              <div class="card-heading">
+                <p class="eyebrow">ACCOUNT RECOVERY</p>
+                <h2>Choose a new password</h2>
+              </div>
+              <label>New password<input name="password" type="password" autocomplete="new-password" minlength="8" required></label>
+              <label>Confirm new password<input name="confirm_password" type="password" autocomplete="new-password" minlength="8" required></label>
+              <button class="button button-primary reset-submit" type="submit">Update password</button>
+              <p id="reset-message" class="form-message" role="status"></p>
             </form>
 
             <details class="connection-settings">
@@ -87,6 +104,7 @@
             <button class="tab active" data-panel="standings-panel" type="button">Standings</button>
             <button class="tab" data-panel="lineup-panel" type="button">My lineup</button>
             <button class="tab" data-panel="weekly-picks-panel" type="button">Weekly selections</button>
+            <button class="tab" data-panel="rules-panel" type="button">Rules</button>
             <button id="admin-tab" class="tab hidden" data-panel="admin-panel" type="button">Competition admin</button>
           </nav>
 
@@ -148,19 +166,39 @@
                   <button id="save-lineup" class="button button-primary" type="button">Save lineup</button>
                 </div>
               </article>
-              <aside class="panel rules-panel">
+              <p id="week-lock-note" class="lock-note"></p>
+            </div>
+          </section>
+
+          <section id="rules-panel" class="tab-panel hidden">
+            <div class="section-heading">
+              <div><p class="eyebrow">GOLDEN TOUCHDOWNS</p><h2>Competition rules</h2></div>
+            </div>
+            <div class="rules-grid">
+              <article class="panel rules-panel">
+                <p class="eyebrow">BUILD YOUR LINEUP</p>
+                <h3>Five players. Five teams.</h3>
+                <ul>
+                  <li>Select one quarterback and four other attacking players (RB, WR, or TE) each game week.</li>
+                  <li>Choose no more than one player from each NFL team in a weekly lineup.</li>
+                  <li>You can select each player only once per competition month.</li>
+                  <li>A week spanning two months belongs to the month of its first game's kickoff.</li>
+                  <li>Lineups lock at the first game kickoff of the week.</li>
+                  <li>Selections for all players become visible once that first game starts.</li>
+                </ul>
+              </article>
+              <article class="panel rules-panel">
                 <p class="eyebrow">SCORING</p>
                 <h3>Every score matters.</h3>
                 <dl>
-                  <div><dt>QB passing TD</dt><dd>+2 pts</dd></div>
-                  <div><dt>QB rushing TD</dt><dd>+4 pts</dd></div>
-                  <div><dt>Other player TD</dt><dd>+2 pts</dd></div>
-                  <div><dt>Hat trick (3+ TDs)</dt><dd>+5 pts</dd></div>
-                  <div><dt>QB pick-six thrown</dt><dd>−5 pts</dd></div>
+                  <div><dt>QB passing touchdown</dt><dd>+2 points</dd></div>
+                  <div><dt>QB rushing touchdown</dt><dd>+4 points</dd></div>
+                  <div><dt>Any other player's touchdown</dt><dd>+2 points</dd></div>
+                  <div><dt>Hat trick (3 or more TDs)</dt><dd>+5 bonus points</dd></div>
+                  <div><dt>QB interception returned for a touchdown</dt><dd>−5 points</dd></div>
                 </dl>
-                <p class="muted small">A player can only appear in your lineup once per competition month, and each lineup can include only one player per NFL team. Cross-month weeks use the month of the first game.</p>
-                <p id="week-lock-note" class="lock-note"></p>
-              </aside>
+                <p class="muted small">The standings include a monthly table and an overall table.</p>
+              </article>
             </div>
           </section>
 

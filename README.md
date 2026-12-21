@@ -19,7 +19,7 @@ A shared NFL touchdown competition for one QB and four attacking players each ga
 
 1. Create a Supabase project and open its SQL Editor.
 2. Run [`supabase/schema.sql`](supabase/schema.sql). If you already set up the app, run the latest version again to enable automatic roster imports, apply the schedule index and automated-import permissions, and enforce kickoff-gated picks visibility.
-3. In **Authentication → URL Configuration**, set the site URL to the deployed app URL. For local development, add `http://localhost:8000` as a redirect URL. Configure email confirmation to match how you want accounts approved.
+3. In **Authentication → URL Configuration**, set the site URL to the deployed app URL. Add the deployed app URL and `http://localhost:8000` as redirect URLs so email confirmation and password reset links can return to the app. Configure email confirmation to match how you want accounts approved.
 4. Serve this folder as a static site. For local development, run `python3 -m http.server 8000`.
 5. Open the app, expand **Connect competition database**, and enter the project's URL and public anon key. The app saves these values in that browser. Never use a service-role key in the browser.
 6. Create an account in the app. In the Supabase SQL Editor, grant the first competition administrator access:
