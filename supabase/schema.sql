@@ -195,6 +195,13 @@ grant select on public.picks to authenticated;
 grant select, insert, update, delete on public.player_stats to authenticated;
 grant usage, select on all sequences in schema public to authenticated;
 
+grant select on public.profiles to service_role;
+grant select on public.competition_admins to service_role;
+grant select, insert, update, delete on public.game_weeks to service_role;
+grant select, insert, update, delete on public.players to service_role;
+grant select, insert, update, delete on public.player_stats to service_role;
+grant usage, select on all sequences in schema public to service_role;
+
 alter table public.profiles enable row level security;
 alter table public.competition_admins enable row level security;
 alter table public.game_weeks enable row level security;
